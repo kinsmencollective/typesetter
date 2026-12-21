@@ -28,7 +28,21 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 
 Typesetter herkent een font aan zijn interne PostScript-naam, niet aan de bestandsnaam.
 
-## Installeren op je Mac
+## Installeren (zonder Xcode)
+
+Elke versie wordt automatisch gebouwd en getest op een Mac van GitHub, en komt daarna onder
+[Releases](https://github.com/kinsmencollective/typesetter/releases/latest).
+
+1. Download `Typesetter-….zip` onder **Assets** en dubbelklik erop.
+2. Sleep **Typesetter** naar de map **Programma's**.
+3. Open Typesetter. macOS blokkeert hem de eerste keer, omdat hij niet bij Apple is aangemeld.
+   Ga dan naar **Systeeminstellingen → Privacy en beveiliging**, scroll naar beneden en klik bij Typesetter op **Toch openen**.
+4. Sta toegang tot **iCloud Drive** toe, en meldingen als je die wilt.
+5. Bekijk het overzicht van de eerste sync en klik op **Start sync**.
+
+Doe dit op elke Mac. Bij een nieuwe versie herhaal je stap 1 tot en met 3.
+
+## Zelf bouwen met Xcode
 
 Je hebt Xcode nodig (gratis). Een Apple Developer-account is niet nodig.
 
