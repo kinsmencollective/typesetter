@@ -150,6 +150,11 @@ final class SyncCoordinator: ObservableObject {
             do {
                 preview = try await worker.run(dryRun: true)
                 phase = .awaitingFirstSync
+                // Alleen voor de automatische test op GitHub: eerste sync meteen bevestigen.
+                if ProcessInfo.processInfo.environment["TYPESETTER_AUTO_CONFIRM"] == "1" {
+                    confirmFirstSync()
+                    return
+                }
                 if showWindow { firstSyncWindow.show(coordinator: self) }
             } catch {
                 phase = .failed(L10n.describe(error))

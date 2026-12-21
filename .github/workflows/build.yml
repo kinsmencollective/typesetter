@@ -52,6 +52,23 @@ jobs:
             exit 1
           fi
 
+      - name: End-to-end test
+        run: |
+          set -o pipefail
+          scripts/ci-e2e.sh "$PWD" 2>&1 | tee e2e.log
+
+      - name: Screenshot
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf "$HOME/Library/Application Support/Typesetter"
+          cp "$(find /System/Library/Fonts/Supplemental -name '*.ttf' -size -300k | head -1)" "$HOME/Library/Fonts/Screenshot-Test.ttf"
+          build/Typesetter.app/Contents/MacOS/Typesetter > screenshot-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x first-sync.png
+          kill $PID || true
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,7 +88,7 @@ jobs:
           STATUS: ${{ job.status }}
         run: |
           mkdir -p "$RUNNER_TEMP/logs"
-          cp ./*.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
+          cp ./*.log ./*.png "$RUNNER_TEMP/logs/" 2>/dev/null || true
           cd "$RUNNER_TEMP/logs"
           printf 'commit: %s\nrun: %s\nstatus: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$STATUS" > status.txt
           git init -q

@@ -18,11 +18,16 @@ final class SyncEngineTests: XCTestCase {
         func tick(_ seconds: TimeInterval = 1) { now = now.adding(seconds: seconds) }
     }
 
+    final class TrashLog: @unchecked Sendable {
+        var names: [String] = []
+    }
+
     final class Mac {
         let name: String
         let fonts: URL
         let engine: SyncEngine
-        var trashed: [String] = []
+        let trashLog = TrashLog()
+        var trashed: [String] { trashLog.names }
         unowned let world: World
 
         init(_ name: String, in world: World) throws {
@@ -34,12 +39,11 @@ final class SyncEngineTests: XCTestCase {
             let config = SyncConfiguration(fontsDirectory: fonts, libraryRoot: world.library,
                                            stateFile: home.appendingPathComponent("state.json"),
                                            deviceID: "id-\(name)", deviceName: name)
-            var engineRef: Mac?
+            let log = trashLog
             engine = SyncEngine(config: config, clock: { [unowned world] in world.now }, moveToTrash: { url in
-                engineRef?.trashed.append(url.lastPathComponent)
+                log.names.append(url.lastPathComponent)
                 try FileManager.default.removeItem(at: url)
             })
-            engineRef = self
         }
 
         func add(_ file: String, _ data: Data) throws {
