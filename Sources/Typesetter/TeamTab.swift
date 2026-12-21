@@ -29,8 +29,8 @@ struct NoTeamView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 8) {
-                step(1, L10n.t("Kies hieronder een nieuwe, lege map in iCloud Drive en geef het team een naam.",
-                               "Choose a new, empty folder in iCloud Drive below and name the team."))
+                step(1, L10n.t("Maak hieronder een nieuwe, lege map, bijvoorbeeld in iCloud Drive/Typesetter, en geef het team een naam.",
+                               "Create a new, empty folder below, for example in iCloud Drive/Typesetter, and name the team."))
                 step(2, L10n.t("Deel die map in de Finder met je collega's: rechtsklik → Deel. Kies of ze mogen wijzigen of alleen kijken.",
                                "Share that folder with your colleagues in Finder: right-click → Share. Choose whether they can make changes or only view."))
                 step(3, L10n.t("Collega's installeren Typesetter en kiezen hier dezelfde map.",

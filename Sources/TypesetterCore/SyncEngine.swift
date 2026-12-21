@@ -32,7 +32,8 @@ public enum SyncError: Error, Equatable, Sendable {
 public enum TeamError: Error, Equatable, Sendable {
     /// De gekozen map is (nog) geen teambibliotheek en er is geen naam opgegeven om er een te maken.
     case notATeamFolder
-    /// De gekozen map is je persoonlijke bibliotheek.
+    /// De gekozen map is je persoonlijke bibliotheek, een van de mappen die Typesetter daarin beheert
+    /// (`Fonts`, `Devices`), of een map waar je persoonlijke bibliotheek in zit.
     case isPersonalLibrary
     case alreadyMember(name: String)
     case unknownTeam
@@ -156,7 +157,14 @@ public final class SyncEngine {
     @discardableResult
     public func joinTeam(folder: URL, createWithName newName: String? = nil) throws -> TeamMembership {
         let folder = folder.standardizedFileURL
-        if folder.resolvingSymlinksInPath().path == config.libraryRoot.standardizedFileURL.resolvingSymlinksInPath().path {
+        // Een teammap mag in je Typesetter-map staan (bijv. Typesetter/Studio), maar niet de
+        // bibliotheek zelf zijn, niet in Fonts/ of Devices/ staan, en de bibliotheek niet bevatten.
+        let target = folder.resolvingSymlinksInPath().path
+        let personal = config.libraryRoot.standardizedFileURL.resolvingSymlinksInPath().path
+        let managed = ["Fonts", "Devices"].map { personal + "/" + $0 }
+        if target == personal
+            || managed.contains(where: { target == $0 || target.hasPrefix($0 + "/") })
+            || personal.hasPrefix(target + "/") {
             throw TeamError.isPersonalLibrary
         }
         let team = LibraryStore(root: folder, requestDownload: requestDownload)

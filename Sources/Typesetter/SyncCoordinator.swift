@@ -396,7 +396,8 @@ final class SyncCoordinator: ObservableObject {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.directoryURL = Paths.iCloudDrive
+        // Standaard in de Typesetter-map, zodat een nieuw team daar bij de rest staat.
+        panel.directoryURL = FileManager.default.fileExists(atPath: Paths.library.path) ? Paths.library : Paths.iCloudDrive
         panel.prompt = L10n.t("Kies", "Choose")
         panel.message = L10n.t("Kies de gedeelde iCloud Drive-map van je team, of maak een nieuwe map.",
                                "Choose your team's shared iCloud Drive folder, or create a new folder.")

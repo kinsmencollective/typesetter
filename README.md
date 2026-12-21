@@ -34,7 +34,8 @@ Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, k
 
 **Een team maken**
 
-1. Kies in Typesetter onder **Team** de optie **Kies teammap…**, maak een nieuwe map in iCloud Drive en geef het team een naam.
+1. Kies in Typesetter onder **Team** de optie **Kies teammap…**, maak een nieuwe map (bijvoorbeeld `iCloud Drive/Typesetter/Studio`) en geef het team een naam.
+   Elke submap van de Typesetter-map kan, behalve `Fonts` en `Devices`.
 2. Deel die map in de Finder: rechtsklik → **Deel**. Nodig je collega's uit en kies of ze mogen wijzigen of alleen kijken.
 
 **Lid worden:** accepteer de uitnodiging, installeer Typesetter en kies onder **Team** dezelfde map.

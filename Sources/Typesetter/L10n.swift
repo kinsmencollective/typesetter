@@ -53,8 +53,8 @@ enum L10n {
             case .notATeamFolder:
                 return t("Deze map is geen teambibliotheek.", "This folder isn't a team library.")
             case .isPersonalLibrary:
-                return t("Dit is je persoonlijke bibliotheek; kies een andere (gedeelde) map voor het team.",
-                         "This is your personal library; choose another (shared) folder for the team.")
+                return t("Deze map kan geen teammap zijn. Kies een nieuwe map, bijvoorbeeld Typesetter/Studio, maar niet de Typesetter-map zelf of de mappen Fonts en Devices daarin.",
+                         "This folder can't be a team folder. Choose a new folder, for example Typesetter/Studio, but not the Typesetter folder itself or the Fonts and Devices folders inside it.")
             case .alreadyMember(let name):
                 return t("Je bent al lid van \(name).", "You're already a member of \(name).")
             case .unknownTeam:

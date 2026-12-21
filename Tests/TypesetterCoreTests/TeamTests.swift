@@ -48,6 +48,35 @@ final class TeamTests: XCTestCase {
         }
     }
 
+    func testTeamFolderInsidePersonalLibrary() throws {
+        let library = anna.engine.config.libraryRoot
+        try anna.sync()
+        for bad in ["Fonts", "Devices", "Fonts/Studio"] {
+            let url = library.appendingPathComponent(bad)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            XCTAssertThrowsError(try anna.engine.joinTeam(folder: url, createWithName: "X"), bad) {
+                XCTAssertEqual($0 as? TeamError, .isPersonalLibrary)
+            }
+        }
+        XCTAssertThrowsError(try anna.engine.joinTeam(folder: library.deletingLastPathComponent(), createWithName: "X")) {
+            XCTAssertEqual($0 as? TeamError, .isPersonalLibrary)
+        }
+
+        // Typesetter/Kantoor mag wel, en blijft heel, ook als het opruimen van de bibliotheek loopt.
+        let inside = library.appendingPathComponent("Kantoor")
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        let id = try anna.engine.joinTeam(folder: inside, createWithName: "Kantoor").teamID
+        try anna.add("Brand.otf", TestFont.make("Brand-Regular"))
+        try anna.sync()
+        try anna.engine.share(["Brand-Regular"], withTeam: id)
+        world.tick(40 * 24 * 3600) // ruim voorbij de prullenbak- en opruimtermijn
+        try anna.sync()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: inside.appendingPathComponent("team.json").path))
+        try bram.engine.joinTeam(folder: inside)
+        try bram.sync()
+        XCTAssertEqual(bram.files(), ["Brand.otf"])
+    }
+
     func testSharedFontReachesMembersButStaysOutOfTheirPersonalLibrary() throws {
         try anna.add("Brand.otf", TestFont.make("Brand-Regular", family: "Brand"))
         try anna.sync()
