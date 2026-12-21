@@ -136,16 +136,18 @@ struct Callout<Actions: View>: View {
 struct FontsTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @State private var search = ""
+    @State private var expanded: Set<String> = []
 
-    private var fonts: [FontSummary] {
+    private var groups: [FontFamilyGroup] {
         let all = coordinator.localFonts
-        guard !search.isEmpty else { return all }
-        return all.filter {
+        guard !search.isEmpty else { return FontFamilyGroup.group(all) }
+        return FontFamilyGroup.group(all.filter {
             $0.displayName.localizedCaseInsensitiveContains(search) || $0.family.localizedCaseInsensitiveContains(search)
-        }
+        })
     }
 
     var body: some View {
+        let groups = self.groups
         VStack(alignment: .leading, spacing: 8) {
             TextField(L10n.t("Zoeken", "Search"), text: $search)
                 .textFieldStyle(.roundedBorder)
@@ -154,7 +156,7 @@ struct FontsTab: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            if fonts.isEmpty {
+            if groups.isEmpty {
                 ContentUnavailableView(search.isEmpty ? L10n.t("Nog geen fonts", "No fonts yet") : L10n.t("Niets gevonden", "Nothing found"),
                                        systemImage: "textformat",
                                        description: Text(search.isEmpty
@@ -163,20 +165,86 @@ struct FontsTab: View {
                                                          : ""))
                     .frame(maxHeight: .infinity)
             } else {
-                List(fonts) { font in
-                    FontRow(font: font)
+                List {
+                    ForEach(groups) { group in
+                        if group.fonts.count == 1, let only = group.fonts.first {
+                            FontRow(font: only)
+                        } else {
+                            DisclosureGroup(isExpanded: isExpanded(group.name)) {
+                                ForEach(group.fonts) { font in
+                                    FontRow(font: font, inFamily: true)
+                                }
+                            } label: {
+                                FamilyRow(group: group)
+                            }
+                        }
+                    }
                 }
                 .listStyle(.plain)
             }
         }
+        .onAppear { expanded = coordinator.initiallyExpandedFamilies }
+    }
+
+    /// Tijdens zoeken staan alle gevonden families open.
+    private func isExpanded(_ family: String) -> Binding<Bool> {
+        Binding(get: { !search.isEmpty || expanded.contains(family) },
+                set: { open in
+                    if open { expanded.insert(family) } else { expanded.remove(family) }
+                })
     }
 
     private var countsText: String {
-        let source = coordinator.report ?? coordinator.preview
-        let local = coordinator.localFonts.count
-        var text = L10n.t("Op deze Mac: \(L10n.fonts(local))", "On this Mac: \(L10n.fonts(local))")
-        if let source, coordinator.report != nil {
-            text += L10n.t(" · Bibliotheek: \(L10n.fonts(source.libraryCount))", " · Library: \(L10n.fonts(source.libraryCount))")
+        let fonts = coordinator.localFonts
+        let families = Set(fonts.map(\.family)).count
+        let familyText = families == 1 ? L10n.t("1 familie", "1 family") : L10n.t("\(families) families", "\(families) families")
+        var text = L10n.t("Op deze Mac: \(L10n.fonts(fonts.count)) in \(familyText)",
+                          "On this Mac: \(L10n.fonts(fonts.count)) in \(familyText)")
+        if let report = coordinator.report {
+            text += L10n.t(" · Bibliotheek: \(L10n.fonts(report.libraryCount))", " · Library: \(L10n.fonts(report.libraryCount))")
+        }
+        return text
+    }
+}
+
+/// Kopregel van een familie, met één schakelaar voor alle stijlen.
+struct FamilyRow: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let group: FontFamilyGroup
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(group.name)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                Text(details)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            // Aan zolang er nog een stijl gesynct wordt; omzetten geldt voor de hele familie.
+            Toggle(isOn: Binding(get: { group.syncedCount > 0 },
+                                 set: { coordinator.setExcluded(group.fonts.map(\.key), !$0) })) {
+                EmptyView()
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .labelsHidden()
+            .help(L10n.t("Hele familie syncen of niet", "Sync the whole family or not"))
+        }
+        .opacity(group.syncedCount == 0 ? 0.6 : 1)
+    }
+
+    private var details: String {
+        let count = group.fonts.count
+        var text = L10n.t("\(count) stijlen", "\(count) styles")
+        let excluded = count - group.syncedCount
+        if excluded == count {
+            text += L10n.t(" · niet syncen", " · not synced")
+        } else if excluded > 0 {
+            text += L10n.t(" · \(excluded) niet syncen", " · \(excluded) not synced")
         }
         return text
     }
@@ -185,6 +253,8 @@ struct FontsTab: View {
 struct FontRow: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let font: FontSummary
+    /// Binnen een uitgeklapte familie: de familienaam niet nog eens herhalen.
+    var inFamily = false
 
     var body: some View {
         HStack {
@@ -210,7 +280,7 @@ struct FontRow: View {
     }
 
     private var details: String {
-        var parts = [font.family]
+        var parts: [String] = inFamily ? [] : [font.family]
         if !font.versionString.isEmpty { parts.append(font.versionString) }
         if font.excluded { parts.append(L10n.t("niet syncen", "not synced")) }
         return parts.joined(separator: " · ")

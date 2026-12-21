@@ -10,7 +10,7 @@ actor SyncWorker {
     init(engine: SyncEngine) { self.engine = engine }
 
     func run(dryRun: Bool) throws -> SyncReport { try engine.run(dryRun: dryRun) }
-    func setExcluded(_ key: String, _ excluded: Bool) throws { try engine.setExcluded(key, excluded) }
+    func setExcluded(_ keys: [String], _ excluded: Bool) throws { try engine.setExcluded(keys, excluded) }
     func restore(_ entry: TrashEntry) throws { try engine.restore(entry) }
     func hasCompletedFirstSync() -> Bool { engine.loadState().completedFirstSync }
 }
@@ -287,14 +287,25 @@ final class SyncCoordinator: ObservableObject {
     // MARK: Acties
 
     func setExcluded(_ key: String, _ excluded: Bool) {
-        guard let worker else { return }
-        if var r = report, let i = r.localFonts.firstIndex(where: { $0.key == key }) {
-            r.localFonts[i].excluded = excluded
-            report = r
+        setExcluded([key], excluded)
+    }
+
+    /// "Niet syncen" voor één of meer fonts, bijvoorbeeld een hele familie.
+    func setExcluded(_ keys: [String], _ excluded: Bool) {
+        let keySet = Set(keys)
+        func mark(_ r: SyncReport?) -> SyncReport? {
+            guard var r else { return nil }
+            for i in r.localFonts.indices where keySet.contains(r.localFonts[i].key) {
+                r.localFonts[i].excluded = excluded
+            }
+            return r
         }
+        report = mark(report)
+        preview = mark(preview)
+        guard let worker else { return }
         Task {
             do {
-                try await worker.setExcluded(key, excluded)
+                try await worker.setExcluded(keys, excluded)
             } catch {
                 message = L10n.describe(error)
                 return
@@ -305,6 +316,30 @@ final class SyncCoordinator: ObservableObject {
                 makePreview(showWindow: false)
             }
         }
+    }
+
+    // MARK: Demo (alleen voor schermafbeeldingen in de automatische test)
+
+    /// Families die in de lijst open staan als die verschijnt.
+    private(set) var initiallyExpandedFamilies: Set<String> = []
+
+    func loadDemo() {
+        func font(_ family: String, _ style: String, excluded: Bool = false) -> FontSummary {
+            FontSummary(key: "\(family)-\(style)".replacingOccurrences(of: " ", with: ""), displayName: "\(family) \(style)",
+                        family: family, versionString: "Version 2.001", fileName: "\(family)-\(style).otf", excluded: excluded)
+        }
+        var r = SyncReport()
+        r.localFonts = ["Regular", "Italic", "Medium", "Bold", "Black"].map { font("Aeonik", $0) }
+            + ["Thin", "Light", "Regular", "SemiBold", "Bold", "ExtraBold"].map { font("Archivo ExtraCondensed", $0) }
+            + [font("Abril Fatface", "Regular")]
+            + ["Regular", "Bold"].map { font("Aktiv Grotesk Trial", $0, excluded: true) }
+            + ["Regular", "Medium"].map { font("Adyen Mono", $0, excluded: $0 == "Medium") }
+        r.libraryCount = 14
+        r.deviceNames = ["MacBook", "Mac mini"]
+        report = r
+        lastSync = Date().addingTimeInterval(-60)
+        phase = .idle
+        initiallyExpandedFamilies = ["Aeonik"]
     }
 
     func restore(_ entry: TrashEntry) {

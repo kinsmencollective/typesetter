@@ -68,6 +68,11 @@ jobs:
           sleep 10
           screencapture -x first-sync.png
           kill $PID || true
+          TYPESETTER_DEMO=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x menu-demo.png
+          kill $PID || true
 
       - name: Publish release
         env:

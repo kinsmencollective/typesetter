@@ -213,6 +213,11 @@ final class SyncEngineTests: XCTestCase {
         try a.sync()
         XCTAssertTrue(try b.sync().trash.isEmpty)
 
+        // Een hele familie in één keer.
+        try a.engine.setExcluded(["Keep", "Other"], true)
+        XCTAssertEqual(a.engine.loadState().excluded, ["Trial", "Keep", "Other"])
+        try a.engine.setExcluded(["Keep", "Other"], false)
+
         // Weer aanzetten: dan gaat hij alsnog mee.
         try a.add("Trial.otf", TestFont.make("Trial"))
         try a.engine.setExcluded("Trial", false)

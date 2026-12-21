@@ -123,3 +123,21 @@ final class ResolverTests: XCTestCase {
         XCTAssertEqual(Resolver.winner(of: [b, a])?.sha256, "b")
     }
 }
+
+final class FamilyGroupTests: XCTestCase {
+    private func font(_ family: String, _ name: String, excluded: Bool = false) -> FontSummary {
+        FontSummary(key: name, displayName: name, family: family, versionString: "", fileName: "\(name).otf", excluded: excluded)
+    }
+
+    func testGroupsByFamilySortedByName() {
+        let groups = FontFamilyGroup.group([
+            font("Zeta", "Zeta Regular"),
+            font("Archivo", "Archivo Bold"),
+            font("archivo 2", "archivo 2 Light"),
+            font("Archivo", "Archivo Regular", excluded: true),
+        ])
+        XCTAssertEqual(groups.map(\.name), ["Archivo", "archivo 2", "Zeta"])
+        XCTAssertEqual(groups[0].fonts.map(\.displayName), ["Archivo Bold", "Archivo Regular"])
+        XCTAssertEqual(groups[0].syncedCount, 1)
+    }
+}

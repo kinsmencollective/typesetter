@@ -131,6 +131,37 @@ public struct FontSummary: Identifiable, Equatable, Sendable {
     public var versionString: String
     public var fileName: String
     public var excluded: Bool
+
+    public init(key: String, displayName: String, family: String, versionString: String, fileName: String, excluded: Bool) {
+        self.key = key
+        self.displayName = displayName
+        self.family = family
+        self.versionString = versionString
+        self.fileName = fileName
+        self.excluded = excluded
+    }
+}
+
+/// Fonts van één familie, voor de gegroepeerde lijst.
+public struct FontFamilyGroup: Identifiable, Equatable, Sendable {
+    public var id: String { name }
+    public var name: String
+    public var fonts: [FontSummary]
+
+    public var syncedCount: Int { fonts.filter { !$0.excluded }.count }
+
+    /// Groepeert per familie, families op naam en stijlen in de volgorde zoals aangeleverd.
+    public static func group(_ fonts: [FontSummary]) -> [FontFamilyGroup] {
+        var order: [String] = []
+        var byFamily: [String: [FontSummary]] = [:]
+        for font in fonts {
+            if byFamily[font.family] == nil { order.append(font.family) }
+            byFamily[font.family, default: []].append(font)
+        }
+        return order
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .map { FontFamilyGroup(name: $0, fonts: byFamily[$0] ?? []) }
+    }
 }
 
 public enum SyncProblem: Equatable, Sendable {
@@ -167,4 +198,6 @@ public struct SyncReport: Equatable, Sendable {
     public var deviceNames: [String] = []
 
     public var changedThisMac: Bool { !(installed.isEmpty && replaced.isEmpty && removed.isEmpty) }
+
+    public init() {}
 }

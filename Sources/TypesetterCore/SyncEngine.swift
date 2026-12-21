@@ -69,14 +69,21 @@ public final class SyncEngine {
 
     /// Zet "Niet syncen" aan of uit voor een font op deze Mac.
     public func setExcluded(_ key: String, _ excluded: Bool) throws {
+        try setExcluded([key], excluded)
+    }
+
+    /// Zet "Niet syncen" aan of uit voor meerdere fonts tegelijk (bijvoorbeeld een hele familie).
+    public func setExcluded(_ keys: [String], _ excluded: Bool) throws {
         var state = loadState()
-        if excluded {
-            state.excluded.insert(key)
-            // Deze Mac doet geen uitspraak meer over dit font.
-            state.records[key] = nil
-            state.localPaths[key] = nil
-        } else {
-            state.excluded.remove(key)
+        for key in keys {
+            if excluded {
+                state.excluded.insert(key)
+                // Deze Mac doet geen uitspraak meer over dit font.
+                state.records[key] = nil
+                state.localPaths[key] = nil
+            } else {
+                state.excluded.remove(key)
+            }
         }
         try save(state)
     }

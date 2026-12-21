@@ -9,7 +9,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Alleen in de menubalk, geen icoon in het Dock.
         NSApp.setActivationPolicy(.accessory)
-        coordinator.start()
+        if ProcessInfo.processInfo.environment["TYPESETTER_DEMO"] == "1" {
+            showDemoWindow()
+        } else {
+            coordinator.start()
+        }
+    }
+
+    /// Alleen voor de automatische test: het menu met voorbeelddata in een gewoon venster,
+    /// zodat er een schermafbeelding van gemaakt kan worden.
+    private var demoWindow: NSWindow?
+
+    private func showDemoWindow() {
+        coordinator.loadDemo()
+        let host = NSHostingController(rootView: MenuContentView().environmentObject(coordinator))
+        host.sizingOptions = .preferredContentSize
+        let window = NSWindow(contentViewController: host)
+        window.title = "Typesetter"
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        demoWindow = window
     }
 }
 
