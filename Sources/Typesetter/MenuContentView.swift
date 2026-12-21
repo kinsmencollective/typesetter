@@ -1,0 +1,331 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+import TypesetterCore
+
+struct MenuContentView: View {
+    enum Tab: Hashable { case fonts, trash, settings }
+
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    @State private var tab: Tab = .fonts
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            banner
+            Picker("", selection: $tab) {
+                Text(L10n.t("Fonts", "Fonts")).tag(Tab.fonts)
+                Text(L10n.t("Prullenbak", "Trash")).tag(Tab.trash)
+                Text(L10n.t("Instellingen", "Settings")).tag(Tab.settings)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            switch tab {
+            case .fonts: FontsTab()
+            case .trash: TrashTab()
+            case .settings: SettingsTab()
+            }
+        }
+        .padding(12)
+        .frame(width: 360, height: 500)
+    }
+
+    // MARK: Kop
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Typesetter").font(.headline)
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    Text(statusText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            Spacer()
+            if coordinator.phase == .syncing {
+                ProgressView().controlSize(.small)
+            } else {
+                Button {
+                    coordinator.syncNow(manual: true)
+                } label: {
+                    Label(L10n.t("Sync nu", "Sync now"), systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(coordinator.phase == .noICloud)
+            }
+        }
+    }
+
+    private var statusText: String {
+        switch coordinator.phase {
+        case .starting: return L10n.t("Bezig met opstarten…", "Starting…")
+        case .noICloud: return L10n.t("iCloud Drive staat niet aan op deze Mac", "iCloud Drive is off on this Mac")
+        case .awaitingFirstSync: return L10n.t("Wacht op je akkoord voor de eerste sync", "Waiting for you to approve the first sync")
+        case .syncing: return L10n.t("Bezig met syncen…", "Syncing…")
+        case .failed(let message): return message
+        case .idle:
+            if coordinator.paused { return L10n.t("Gepauzeerd", "Paused") }
+            guard let last = coordinator.lastSync else { return L10n.t("Klaar", "Ready") }
+            var text = L10n.t("Gesynct \(L10n.relative(last))", "Synced \(L10n.relative(last))")
+            if let waiting = coordinator.report?.waiting, !waiting.isEmpty {
+                text += L10n.t(" · \(L10n.fonts(waiting.count)) onderweg", " · \(L10n.fonts(waiting.count)) on the way")
+            }
+            return text
+        }
+    }
+
+    // MARK: Meldingen bovenin
+
+    @ViewBuilder
+    private var banner: some View {
+        if coordinator.phase == .noICloud {
+            Callout(systemImage: "icloud.slash",
+                    text: L10n.t("Zet iCloud Drive aan in Systeeminstellingen → [je naam] → iCloud. Typesetter bewaart je bibliotheek daar.",
+                                 "Turn on iCloud Drive in System Settings → [your name] → iCloud. Typesetter keeps your library there.")) {
+                Button(L10n.t("Opnieuw proberen", "Try again")) { coordinator.retryStart() }
+            }
+        } else if coordinator.phase == .awaitingFirstSync {
+            Callout(systemImage: "checklist",
+                    text: L10n.t("Bekijk eerst wat de eerste sync op deze Mac gaat doen.",
+                                 "First, review what the first sync will do on this Mac.")) {
+                Button(L10n.t("Bekijk overzicht", "Review")) { coordinator.showFirstSyncOverview() }
+            }
+        } else if let message = coordinator.message {
+            Callout(systemImage: "info.circle", text: message) {
+                Button(L10n.t("OK", "OK")) { coordinator.dismissMessage() }
+            }
+        } else if let problems = coordinator.report?.problems, !problems.isEmpty {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
+                        Text(L10n.describe(problem)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } label: {
+                Label(L10n.t("\(problems.count) aandachtspunt(en)", "\(problems.count) issue(s)"),
+                      systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+            }
+        }
+    }
+}
+
+struct Callout<Actions: View>: View {
+    let systemImage: String
+    let text: String
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: systemImage).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                actions()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+// MARK: - Fonts
+
+struct FontsTab: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    @State private var search = ""
+
+    private var fonts: [FontSummary] {
+        let all = coordinator.localFonts
+        guard !search.isEmpty else { return all }
+        return all.filter {
+            $0.displayName.localizedCaseInsensitiveContains(search) || $0.family.localizedCaseInsensitiveContains(search)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField(L10n.t("Zoeken", "Search"), text: $search)
+                .textFieldStyle(.roundedBorder)
+
+            Text(countsText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if fonts.isEmpty {
+                ContentUnavailableView(search.isEmpty ? L10n.t("Nog geen fonts", "No fonts yet") : L10n.t("Niets gevonden", "Nothing found"),
+                                       systemImage: "textformat",
+                                       description: Text(search.isEmpty
+                                                         ? L10n.t("Installeer fonts met Font Book; Typesetter neemt ze vanzelf mee.",
+                                                                  "Install fonts with Font Book; Typesetter picks them up automatically.")
+                                                         : ""))
+                    .frame(maxHeight: .infinity)
+            } else {
+                List(fonts) { font in
+                    FontRow(font: font)
+                }
+                .listStyle(.plain)
+            }
+        }
+    }
+
+    private var countsText: String {
+        let source = coordinator.report ?? coordinator.preview
+        let local = coordinator.localFonts.count
+        var text = L10n.t("Op deze Mac: \(L10n.fonts(local))", "On this Mac: \(L10n.fonts(local))")
+        if let source, coordinator.report != nil {
+            text += L10n.t(" · Bibliotheek: \(L10n.fonts(source.libraryCount))", " · Library: \(L10n.fonts(source.libraryCount))")
+        }
+        return text
+    }
+}
+
+struct FontRow: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let font: FontSummary
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(font.displayName)
+                    .lineLimit(1)
+                Text(details)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Toggle(isOn: Binding(get: { !font.excluded }, set: { coordinator.setExcluded(font.key, !$0) })) {
+                EmptyView()
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .labelsHidden()
+            .help(font.excluded ? L10n.t("Niet syncen: blijft alleen op deze Mac", "Don't sync: stays on this Mac only")
+                                : L10n.t("Wordt gesynct", "Syncing"))
+        }
+        .opacity(font.excluded ? 0.6 : 1)
+    }
+
+    private var details: String {
+        var parts = [font.family]
+        if !font.versionString.isEmpty { parts.append(font.versionString) }
+        if font.excluded { parts.append(L10n.t("niet syncen", "not synced")) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+// MARK: - Prullenbak
+
+struct TrashTab: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if coordinator.trash.isEmpty {
+                ContentUnavailableView(L10n.t("Prullenbak is leeg", "Trash is empty"), systemImage: "trash",
+                                       description: Text(L10n.t("Verwijderde en vervangen fonts blijven hier 30 dagen staan.",
+                                                                "Removed and replaced fonts stay here for 30 days.")))
+                    .frame(maxHeight: .infinity)
+            } else {
+                List(coordinator.trash) { entry in
+                    TrashRow(entry: entry)
+                }
+                .listStyle(.plain)
+                Text(L10n.t("Items blijven 30 dagen bewaard.", "Items are kept for 30 days."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct TrashRow: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let entry: TrashEntry
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.displayName).lineLimit(1)
+                Text(details)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer()
+            switch entry.reason {
+            case .deleted:
+                Button(L10n.t("Zet terug", "Restore")) { coordinator.restore(entry) }
+                    .controlSize(.small)
+            case .replaced:
+                // Een oudere versie terugzetten heeft geen zin: de nieuwste versie wint altijd.
+                // Wel kun je het bestand zelf pakken.
+                Button(L10n.t("Toon", "Show")) { coordinator.revealInFinder(entry) }
+                    .controlSize(.small)
+                    .help(L10n.t("Toon het oude bestand in de Finder", "Show the old file in Finder"))
+            }
+        }
+    }
+
+    private var details: String {
+        let when = L10n.relative(entry.removedAt.date)
+        let version = entry.versionString.isEmpty ? "" : " · \(entry.versionString)"
+        switch entry.reason {
+        case .deleted:
+            return L10n.t("Verwijderd \(when) op \(entry.removedBy)", "Removed \(when) on \(entry.removedBy)") + version
+        case .replaced:
+            return L10n.t("Oudere versie, vervangen \(when)", "Older version, replaced \(when)") + version
+        }
+    }
+}
+
+// MARK: - Instellingen
+
+struct SettingsTab: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+
+    var body: some View {
+        Form {
+            Toggle(L10n.t("Sync pauzeren", "Pause syncing"), isOn: $coordinator.paused)
+            Toggle(L10n.t("Starten bij inloggen", "Launch at login"),
+                   isOn: Binding(get: { coordinator.launchAtLogin }, set: { coordinator.setLaunchAtLogin($0) }))
+                .disabled(!LoginItem.isAvailable)
+            Toggle(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
+                   isOn: $coordinator.notificationsEnabled)
+
+            LabeledContent(L10n.t("Deze Mac", "This Mac"), value: coordinator.deviceName)
+            if let names = coordinator.report?.deviceNames, !names.isEmpty {
+                LabeledContent(L10n.t("Macs", "Macs"), value: names.joined(separator: ", "))
+            }
+            LabeledContent(L10n.t("Bibliotheek", "Library")) {
+                Button(L10n.t("Toon in Finder", "Show in Finder")) { coordinator.revealLibrary() }
+                    .controlSize(.small)
+            }
+
+            if !LoginItem.isAvailable {
+                Text(L10n.t("Starten bij inloggen en meldingen werken alleen als Typesetter als app is gebouwd (scripts/build-app.sh).",
+                            "Launch at login and notifications only work when Typesetter is built as an app (scripts/build-app.sh)."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(maxHeight: .infinity)
+
+        HStack {
+            Text(appVersion).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            Button(L10n.t("Stop Typesetter", "Quit Typesetter")) { NSApplication.shared.terminate(nil) }
+                .controlSize(.small)
+        }
+    }
+
+    private var appVersion: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        return "Typesetter \(v)"
+    }
+}
+#endif

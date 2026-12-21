@@ -1,0 +1,65 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let coordinator = SyncCoordinator()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Alleen in de menubalk, geen icoon in het Dock.
+        NSApp.setActivationPolicy(.accessory)
+        coordinator.start()
+    }
+}
+
+@main
+struct TypesetterApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuContentView()
+                .environmentObject(appDelegate.coordinator)
+        } label: {
+            MenuBarIcon()
+                .environmentObject(appDelegate.coordinator)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+struct MenuBarIcon: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+
+    var body: some View {
+        Image(systemName: coordinator.menuBarSymbol)
+            .accessibilityLabel("Typesetter")
+    }
+}
+
+/// Venster met het overzicht van de eerste sync.
+@MainActor
+final class FirstSyncWindow {
+    private var window: NSWindow?
+
+    func show(coordinator: SyncCoordinator) {
+        if window == nil {
+            let host = NSHostingController(rootView: FirstSyncView().environmentObject(coordinator))
+            host.sizingOptions = .preferredContentSize
+            let w = NSWindow(contentViewController: host)
+            w.title = L10n.t("Typesetter – eerste sync", "Typesetter – first sync")
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            window = w
+        }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func close() {
+        window?.close()
+    }
+}
+#endif
