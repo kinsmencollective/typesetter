@@ -30,13 +30,13 @@ final class SyncEngineTests: XCTestCase {
         var trashed: [String] { trashLog.names }
         unowned let world: World
 
-        init(_ name: String, in world: World) throws {
+        init(_ name: String, in world: World, library: URL? = nil) throws {
             self.name = name
             self.world = world
             let home = world.root.appendingPathComponent(name)
             fonts = home.appendingPathComponent("Library/Fonts")
             try FileManager.default.createDirectory(at: fonts, withIntermediateDirectories: true)
-            let config = SyncConfiguration(fontsDirectory: fonts, libraryRoot: world.library,
+            let config = SyncConfiguration(fontsDirectory: fonts, libraryRoot: library ?? world.library,
                                            stateFile: home.appendingPathComponent("state.json"),
                                            deviceID: "id-\(name)", deviceName: name)
             let log = trashLog

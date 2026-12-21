@@ -29,14 +29,31 @@ public enum SyncError: Error, Equatable, Sendable {
     case fontsFolderLooksEmpty
 }
 
-/// Eén sync-ronde: kijk wat er op deze Mac veranderd is, vergelijk met de andere Macs,
-/// en breng deze Mac en de bibliotheek in lijn.
+public enum TeamError: Error, Equatable, Sendable {
+    /// De gekozen map is (nog) geen teambibliotheek en er is geen naam opgegeven om er een te maken.
+    case notATeamFolder
+    /// De gekozen map is je persoonlijke bibliotheek.
+    case isPersonalLibrary
+    case alreadyMember(name: String)
+    case unknownTeam
+    /// De teammap is niet bereikbaar.
+    case unavailable(name: String)
+    /// Je hebt in deze teammap alleen leesrechten.
+    case readOnly(name: String)
+    /// Het bestand staat (nog) niet in de bibliotheek.
+    case fileNotAvailable(name: String)
+}
+
+/// Eén sync-ronde: kijk wat er op deze Mac veranderd is, vergelijk met de andere Macs en de teams,
+/// en breng deze Mac en de bibliotheken in lijn.
 public final class SyncEngine {
     public let config: SyncConfiguration
+    /// De persoonlijke bibliotheek.
     public let store: LibraryStore
     private let scanner = FontScanner()
     private let clock: () -> Timestamp
     private let moveToTrash: @Sendable (URL) throws -> Void
+    private let requestDownload: @Sendable (URL) -> Void
     private let fm = FileManager.default
 
     /// - Parameters:
@@ -49,6 +66,7 @@ public final class SyncEngine {
         self.config = config
         self.clock = clock
         self.moveToTrash = moveToTrash
+        self.requestDownload = requestDownload
         store = LibraryStore(root: config.libraryRoot, requestDownload: requestDownload)
     }
 
@@ -73,6 +91,7 @@ public final class SyncEngine {
     }
 
     /// Zet "Niet syncen" aan of uit voor meerdere fonts tegelijk (bijvoorbeeld een hele familie).
+    /// Geldt voor alle bibliotheken: een uitgesloten font laat Typesetter op deze Mac helemaal met rust.
     public func setExcluded(_ keys: [String], _ excluded: Bool) throws {
         var state = loadState()
         for key in keys {
@@ -88,16 +107,33 @@ public final class SyncEngine {
         try save(state)
     }
 
-    /// Zet een font uit de prullenbak terug op deze Mac. De volgende sync-ronde ziet het als
-    /// een nieuw geïnstalleerd font en zet het weer op de andere Macs.
+    /// Zet een font uit de prullenbak terug. Een persoonlijk font komt terug op deze Mac (en daarna
+    /// op je andere Macs); een teamfont komt terug in het team (en daarna bij alle teamleden).
     public func restore(_ entry: TrashEntry) throws {
+        if let teamID = entry.library {
+            let (membership, team) = try teamStore(teamID)
+            guard team.canWrite(as: config.deviceID) else { throw TeamError.readOnly(name: membership.name) }
+            guard team.status(ofStored: entry.storedName) != .missing else {
+                throw TeamError.fileNotAvailable(name: entry.displayName)
+            }
+            let now = clock()
+            var own = team.manifest(for: config.deviceID, deviceName: config.deviceName, now: now)
+            own.records[entry.key] = LibraryRecord(
+                key: entry.key, present: true, sha256: entry.sha256, fileName: entry.fileName,
+                version: entry.version, versionString: entry.versionString, family: entry.family,
+                displayName: entry.displayName, changedAt: now, changedBy: config.deviceName)
+            own.trash.removeAll { $0.storedName == entry.storedName }
+            try team.write(own)
+            return
+        }
+
         switch store.status(ofStored: entry.storedName) {
         case .available: break
         case .notDownloaded:
             store.requestDownload(ofStored: entry.storedName)
-            throw CocoaError(.fileReadNoSuchFile)
+            throw TeamError.fileNotAvailable(name: entry.displayName)
         case .missing:
-            throw CocoaError(.fileReadNoSuchFile)
+            throw TeamError.fileNotAvailable(name: entry.displayName)
         }
         let data = try store.readStored(entry.storedName)
         try install(data, fileName: entry.fileName)
@@ -106,7 +142,190 @@ public final class SyncEngine {
         try save(state)
     }
 
+    // MARK: Teams
+
+    private func teamStore(_ teamID: String) throws -> (TeamMembership, LibraryStore) {
+        guard let membership = loadState().teams.first(where: { $0.teamID == teamID }) else { throw TeamError.unknownTeam }
+        let team = LibraryStore(root: membership.url, requestDownload: requestDownload)
+        guard team.exists, team.readDescriptor()?.teamID == teamID else { throw TeamError.unavailable(name: membership.name) }
+        return (membership, team)
+    }
+
+    /// Wordt lid van het team in `folder`. Is de map nog geen teambibliotheek en geef je een naam op,
+    /// dan wordt er een nieuw team gemaakt.
+    @discardableResult
+    public func joinTeam(folder: URL, createWithName newName: String? = nil) throws -> TeamMembership {
+        let folder = folder.standardizedFileURL
+        if folder.resolvingSymlinksInPath().path == config.libraryRoot.standardizedFileURL.resolvingSymlinksInPath().path {
+            throw TeamError.isPersonalLibrary
+        }
+        let team = LibraryStore(root: folder, requestDownload: requestDownload)
+        var descriptor = team.readDescriptor()
+        if descriptor == nil {
+            guard let name = newName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+                throw TeamError.notATeamFolder
+            }
+            let created = TeamDescriptor(format: 1, teamID: UUID().uuidString, name: name,
+                                         createdAt: clock(), createdBy: config.deviceName)
+            try team.prepare()
+            try team.writeDescriptor(created)
+            descriptor = created
+        }
+        guard let descriptor else { throw TeamError.notATeamFolder }
+
+        var state = loadState()
+        if let existing = state.teams.first(where: { $0.teamID == descriptor.teamID }) {
+            throw TeamError.alreadyMember(name: existing.name)
+        }
+        let membership = TeamMembership(teamID: descriptor.teamID, name: descriptor.name, path: folder.path)
+        state.teams.append(membership)
+        try save(state)
+        return membership
+    }
+
+    /// Verlaat een team. Fonts die je alléén via dit team had, gaan van deze Mac af (naar de Prullenmand).
+    /// - Returns: de namen van de weggehaalde fonts.
+    @discardableResult
+    public func leaveTeam(_ teamID: String) throws -> [String] {
+        var state = loadState()
+        guard state.teams.contains(where: { $0.teamID == teamID }) else { throw TeamError.unknownTeam }
+        let provided = state.teamKeys[teamID] ?? [:]
+        let otherTeams = state.teamKeys.filter { $0.key != teamID }
+        let scan = scanner.scan(config.fontsDirectory)
+        var removed: [String] = []
+        for (key, sha) in provided.sorted(by: { $0.key < $1.key }) where !state.excluded.contains(key) {
+            guard let font = scan.fonts[key], font.sha256 == sha else { continue }
+            if state.records[key]?.present == true { continue } // ook persoonlijk
+            if otherTeams.values.contains(where: { $0[key] != nil }) { continue } // ook via een ander team
+            try moveToTrash(font.url)
+            for extra in scan.duplicates[key] ?? [] { try moveToTrash(extra.url) }
+            removed.append(font.info.fullName)
+        }
+        state.teams.removeAll { $0.teamID == teamID }
+        state.teamKeys[teamID] = nil
+        try save(state)
+        return removed
+    }
+
+    /// Deelt fonts die op deze Mac staan met een team.
+    public func share(_ keys: [String], withTeam teamID: String) throws {
+        let (membership, team) = try teamStore(teamID)
+        guard team.canWrite(as: config.deviceID) else { throw TeamError.readOnly(name: membership.name) }
+        let fonts = scanner.scan(config.fontsDirectory).fonts
+        let now = clock()
+        var own = team.manifest(for: config.deviceID, deviceName: config.deviceName, now: now)
+        for key in keys {
+            guard let font = fonts[key] else { continue }
+            let record = Self.record(for: font, present: true, at: now, by: config.deviceName)
+            try team.upload(from: font.url, as: record.storedName)
+            own.records[key] = record
+        }
+        try team.write(own)
+    }
+
+    /// Deelt fontbestanden (of mappen met fonts) met een team, bijvoorbeeld na slepen.
+    /// De fonts komen daarna via de sync ook op deze Mac.
+    /// - Returns: gedeelde fonts en overgeslagen bestanden.
+    @discardableResult
+    public func shareFiles(_ urls: [URL], withTeam teamID: String) throws -> (shared: [String], skipped: [String]) {
+        let (membership, team) = try teamStore(teamID)
+        guard team.canWrite(as: config.deviceID) else { throw TeamError.readOnly(name: membership.name) }
+        let now = clock()
+        var own = team.manifest(for: config.deviceID, deviceName: config.deviceName, now: now)
+        var shared: [String] = []
+        var skipped: [String] = []
+        for url in expandFolders(urls) {
+            guard FontParser.isSupported(url), let data = try? Data(contentsOf: url),
+                  let info = try? FontParser.parse(data) else {
+                skipped.append(url.lastPathComponent)
+                continue
+            }
+            let font = LocalFont(key: info.key, relativePath: url.lastPathComponent, url: url,
+                                 sha256: Hashing.sha256Hex(data), info: info, fileDate: now)
+            let record = Self.record(for: font, present: true, at: now, by: config.deviceName)
+            try team.upload(from: url, as: record.storedName)
+            own.records[font.key] = record
+            shared.append(info.fullName)
+        }
+        try team.write(own)
+        return (shared, skipped)
+    }
+
+    /// Haalt fonts uit een team. Ze verdwijnen bij alle teamleden, behalve bij wie ze ook persoonlijk heeft.
+    public func remove(_ keys: [String], fromTeam teamID: String) throws {
+        let (membership, team) = try teamStore(teamID)
+        guard team.canWrite(as: config.deviceID) else { throw TeamError.readOnly(name: membership.name) }
+        let now = clock()
+        let manifests = team.readManifests().manifests
+        var own = team.manifest(for: config.deviceID, deviceName: config.deviceName, now: now)
+        for key in keys {
+            guard let winner = Resolver.winner(of: manifests.compactMap { $0.records[key] }), winner.present else { continue }
+            var deleted = winner
+            deleted.present = false
+            deleted.changedAt = now
+            deleted.changedBy = config.deviceName
+            own.records[key] = deleted
+            own.trash.removeAll { $0.storedName == winner.storedName }
+            own.trash.append(TrashEntry(record: winner, reason: .deleted, at: now, by: config.deviceName, library: teamID))
+        }
+        try team.write(own)
+    }
+
+    private func expandFolders(_ urls: [URL]) -> [URL] {
+        var result: [URL] = []
+        for url in urls {
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory) else { continue }
+            if isDirectory.boolValue {
+                let items = fm.enumerator(at: url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+                while let item = items?.nextObject() as? URL {
+                    if FontParser.isSupported(item) { result.append(item) }
+                }
+            } else {
+                result.append(url)
+            }
+        }
+        return result
+    }
+
+    static func record(for font: LocalFont, present: Bool, at time: Timestamp, by device: String) -> LibraryRecord {
+        LibraryRecord(key: font.key, present: present, sha256: font.sha256, fileName: font.fileName,
+                      version: font.info.version, versionString: font.info.versionString,
+                      family: font.info.familyName, displayName: font.info.fullName,
+                      changedAt: time, changedBy: device)
+    }
+
     // MARK: Sync
+
+    /// Een team zoals het er deze ronde voor staat.
+    private struct TeamSnapshot {
+        var membership: TeamMembership
+        var store: LibraryStore
+        var available: Bool
+        var canWrite: Bool
+        var manifests: [DeviceManifest]
+        var winners: [String: LibraryRecord]
+    }
+
+    private func snapshot(of membership: TeamMembership) -> TeamSnapshot {
+        let team = LibraryStore(root: membership.url, requestDownload: requestDownload)
+        guard team.exists, team.readDescriptor()?.teamID == membership.teamID else {
+            return TeamSnapshot(membership: membership, store: team, available: false, canWrite: false, manifests: [], winners: [:])
+        }
+        let manifests = team.readManifests().manifests
+        var winners: [String: LibraryRecord] = [:]
+        for key in Set(manifests.flatMap(\.records.keys)) {
+            if let w = Resolver.winner(of: manifests.compactMap { $0.records[key] }) { winners[key] = w }
+        }
+        return TeamSnapshot(membership: membership, store: team, available: true,
+                            canWrite: team.canWrite(as: config.deviceID), manifests: manifests, winners: winners)
+    }
+
+    /// Waar de winnende versie van een font vandaan komt.
+    private enum Source: Equatable {
+        case personal
+        case team(Int)
+    }
 
     /// Voert een sync-ronde uit. Met `dryRun` wordt alleen uitgerekend wat er zou gebeuren
     /// (voor het overzicht bij de eerste sync); er wordt dan niets veranderd.
@@ -133,23 +352,37 @@ public final class SyncEngine {
             trash.append(TrashEntry(record: record, reason: reason, at: now, by: me))
         }
 
+        // 0. Teams. `teamKeys` onthoudt welke fonts Typesetter uit een team op deze Mac heeft gezet.
+        // Die zijn niet persoonlijk, ook niet als het team even onbereikbaar is of het font weghaalt.
+        // Een font dat je zelf installeert is altijd persoonlijk, ook als het team hetzelfde bestand heeft.
+        let teams = state.teams.map(snapshot(of:))
+        var teamKeys = state.teamKeys.filter { id, _ in teams.contains { $0.membership.teamID == id } }
+        for team in teams where !team.available {
+            report.problems.append(.teamUnavailable(name: team.membership.name))
+        }
+        func receivedFromTeam(_ key: String, _ sha: String) -> Bool {
+            teamKeys.values.contains { $0[key] == sha }
+        }
+        func forgetTeamInstall(_ key: String) {
+            for id in teamKeys.keys { teamKeys[id]?[key] = nil }
+        }
+        var installedThisRound = Set<String>()
+
         // 1. Wat is er op deze Mac veranderd sinds de vorige ronde?
         for (key, font) in local.sorted(by: { $0.key < $1.key }) where !excluded.contains(key) {
             if let record = records[key], record.present, record.sha256 == font.sha256 {
                 localPaths[key] = font.relativePath
                 continue
             }
+            // Een font dat via een team binnenkwam, is geen persoonlijk font.
+            if records[key]?.present != true, receivedFromTeam(key, font.sha256) { continue }
             if let old = records[key], old.present {
                 addTrash(old, .replaced) // met de hand vervangen door een ander bestand
             }
             // Bij de eerste sync telt het moment van installeren, zodat oude fonts een
             // latere verwijdering op een andere Mac niet ongedaan maken.
             let changedAt = report.isFirstSync ? min(font.fileDate, now) : now
-            records[key] = LibraryRecord(
-                key: key, present: true, sha256: font.sha256, fileName: font.fileName,
-                version: font.info.version, versionString: font.info.versionString,
-                family: font.info.familyName, displayName: font.info.fullName,
-                changedAt: changedAt, changedBy: me)
+            records[key] = Self.record(for: font, present: true, at: changedAt, by: me)
             localPaths[key] = font.relativePath
         }
         let presentBefore = records.values.filter(\.present).count
@@ -170,24 +403,41 @@ public final class SyncEngine {
             addTrash(record, .deleted)
         }
 
-        // 2. Wat weten de andere Macs?
+        // 2. Wat weten je andere Macs?
         let read = store.readManifests()
         let others = read.manifests.filter { $0.deviceID != config.deviceID }
         report.problems += read.problems
 
-        // 3. Per font de winnaar bepalen en deze Mac daarop aanpassen.
+        // 3. Per font bepalen wat er op deze Mac hoort, en deze Mac daarop aanpassen.
         var allKeys = Set(records.keys)
         for manifest in others { allKeys.formUnion(manifest.records.keys) }
+        for team in teams { allKeys.formUnion(team.winners.keys) }
+
+        func storeFor(_ source: Source) -> LibraryStore {
+            switch source {
+            case .personal: return store
+            case .team(let i): return teams[i].store
+            }
+        }
 
         for key in allKeys.sorted() where !excluded.contains(key) {
             var candidates = others.compactMap { $0.records[key] }
             if let own = records[key] { candidates.append(own) }
-            guard let winner = Resolver.winner(of: candidates) else { continue }
+            let personal = Resolver.winner(of: candidates)
             let font = local[key]
 
-            if !winner.present {
-                if let font {
-                    report.removed.append(winner.displayName)
+            var options: [(record: LibraryRecord, source: Source)] = []
+            if let personal, personal.present { options.append((personal, .personal)) }
+            for (i, team) in teams.enumerated() where team.available {
+                if let w = team.winners[key], w.present { options.append((w, .team(i))) }
+            }
+
+            if options.isEmpty {
+                // Niemand wil dit font (meer). Alleen weghalen als een bibliotheek het kende.
+                let known = personal != nil || teams.contains { $0.available && $0.winners[key] != nil }
+                if let font, known {
+                    let name = personal?.displayName ?? font.info.fullName
+                    report.removed.append(name)
                     if !dryRun {
                         do {
                             try moveToTrash(font.url)
@@ -200,54 +450,75 @@ public final class SyncEngine {
                     }
                     if let own = records[key], own.present { addTrash(own, .deleted) }
                     localPaths[key] = nil
+                    if !dryRun { forgetTeamInstall(key) }
                 }
-                records[key] = winner
+                if let personal { records[key] = personal }
                 continue
             }
 
-            if let font, font.sha256 == winner.sha256 {
-                // Deze Mac heeft precies de winnende versie. Staat hij ook in de bibliotheek?
-                if store.status(ofStored: winner.storedName) == .missing {
-                    report.uploaded.append(winner.displayName)
+            // Hoogste versie wint, ook tussen je persoonlijke bibliotheek en teams.
+            let best = options.max { a, b in
+                if a.record.version != b.record.version { return a.record.version < b.record.version }
+                if a.record.changedAt != b.record.changedAt { return a.record.changedAt < b.record.changedAt }
+                return a.record.sha256 < b.record.sha256
+            }!
+
+            if let font, font.sha256 == best.record.sha256 {
+                // Deze Mac heeft precies de goede versie. Staat hij ook in de bibliotheek?
+                if let personal, personal.present, personal.sha256 == font.sha256,
+                   store.status(ofStored: personal.storedName) == .missing {
+                    report.uploaded.append(personal.displayName)
                     if !dryRun {
                         do {
-                            try store.upload(from: font.url, as: winner.storedName)
+                            try store.upload(from: font.url, as: personal.storedName)
                         } catch {
                             report.problems.append(.fileError(name: font.fileName, message: error.localizedDescription))
                             continue
                         }
                     }
                 }
-                records[key] = winner
-                localPaths[key] = font.relativePath
+                for option in options where option.record.sha256 == font.sha256 {
+                    guard case .team(let i) = option.source, teams[i].canWrite, !dryRun,
+                          teams[i].store.status(ofStored: option.record.storedName) == .missing else { continue }
+                    _ = try? teams[i].store.upload(from: font.url, as: option.record.storedName)
+                }
+                if let personal { records[key] = personal }
+                if records[key]?.present == true { localPaths[key] = font.relativePath }
                 continue
             }
 
-            // De winnende versie moet uit de bibliotheek op deze Mac komen.
-            guard store.status(ofStored: winner.storedName) == .available else {
-                store.requestDownload(ofStored: winner.storedName)
-                report.waiting.append(winner.displayName)
+            // De winnende versie moet uit een bibliotheek op deze Mac komen.
+            let source = storeFor(best.source)
+            guard source.status(ofStored: best.record.storedName) == .available else {
+                source.requestDownload(ofStored: best.record.storedName)
+                report.waiting.append(best.record.displayName)
                 continue
             }
-            if font != nil { report.replaced.append(winner.displayName) } else { report.installed.append(winner.displayName) }
+            if font != nil { report.replaced.append(best.record.displayName) } else { report.installed.append(best.record.displayName) }
             if dryRun { continue }
 
             do {
-                let data = try store.readStored(winner.storedName)
-                guard Hashing.sha256Hex(data) == winner.sha256 else {
+                let data = try source.readStored(best.record.storedName)
+                guard Hashing.sha256Hex(data) == best.record.sha256 else {
                     // Nog niet helemaal binnen uit iCloud: volgende ronde opnieuw.
-                    report.problems.append(.checksumMismatch(name: winner.displayName))
-                    store.requestDownload(ofStored: winner.storedName)
+                    report.problems.append(.checksumMismatch(name: best.record.displayName))
+                    source.requestDownload(ofStored: best.record.storedName)
                     continue
                 }
                 if let font {
                     try moveToTrash(font.url)
                     if let own = records[key], own.present { addTrash(own, .replaced) }
                 }
-                localPaths[key] = try install(data, fileName: winner.fileName)
-                records[key] = winner
+                let path = try install(data, fileName: best.record.fileName)
+                installedThisRound.insert(key)
+                forgetTeamInstall(key)
+                if case .team(let i) = best.source {
+                    teamKeys[teams[i].membership.teamID, default: [:]][key] = best.record.sha256
+                }
+                if let personal { records[key] = personal }
+                if records[key]?.present == true { localPaths[key] = path }
             } catch {
-                report.problems.append(.fileError(name: winner.fileName, message: error.localizedDescription))
+                report.problems.append(.fileError(name: best.record.fileName, message: error.localizedDescription))
             }
         }
 
@@ -259,6 +530,13 @@ public final class SyncEngine {
                                          deviceName: me, updatedAt: now, records: records, trash: trash)
         let everyone = others + [ownManifest]
 
+        // Wat deze Mac nu heeft (opnieuw gelezen als er iets veranderd is).
+        let current = (dryRun || !report.changedThisMac) ? local : scanner.scan(config.fontsDirectory).fonts
+        // Teamfonts die er niet meer (in die versie) staan, hoeven we niet meer te onthouden.
+        for (id, keys) in teamKeys {
+            teamKeys[id] = keys.filter { key, sha in current[key]?.sha256 == sha || installedThisRound.contains(key) }
+        }
+
         // Rapport voor de app.
         var winners: [String: LibraryRecord] = [:]
         for key in allKeys {
@@ -266,12 +544,31 @@ public final class SyncEngine {
         }
         report.libraryCount = winners.values.filter(\.present).count
         report.deviceNames = everyone.map(\.deviceName).sorted()
-        report.localFonts = local.values.map { font in
+        func teamIDs(_ key: String) -> [String] {
+            teams.filter { $0.available && $0.winners[key]?.present == true }.map(\.membership.teamID)
+        }
+        report.localFonts = current.values.map { font in
             FontSummary(key: font.key, displayName: font.info.fullName, family: font.info.familyName,
                         versionString: font.info.versionString, fileName: font.fileName,
-                        excluded: excluded.contains(font.key))
+                        excluded: excluded.contains(font.key), teamIDs: teamIDs(font.key),
+                        inPersonal: winners[font.key]?.present == true)
         }.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-        report.trash = trashListing(everyone, winners: winners, since: cutoff)
+
+        report.teams = teams.map { team in
+            let fonts = team.winners.values.filter(\.present).map { r in
+                FontSummary(key: r.key, displayName: r.displayName, family: r.family, versionString: r.versionString,
+                            fileName: r.fileName, excluded: excluded.contains(r.key), teamIDs: [team.membership.teamID],
+                            inPersonal: winners[r.key]?.present == true)
+            }.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+            return TeamSummary(teamID: team.membership.teamID, name: team.membership.name, path: team.membership.path,
+                               available: team.available, canWrite: team.canWrite, fonts: fonts,
+                               memberNames: Array(Set(team.manifests.map(\.deviceName))).sorted())
+        }
+        var listing = trashListing(everyone, winners: winners, since: cutoff)
+        for team in teams where team.available {
+            listing += trashListing(team.manifests, winners: team.winners, since: cutoff)
+        }
+        report.trash = listing.sorted { $0.removedAt > $1.removedAt }
 
         if dryRun { return report }
 
@@ -279,19 +576,20 @@ public final class SyncEngine {
         state.records = records
         state.trash = trash
         state.localPaths = localPaths
+        state.teamKeys = teamKeys
         state.completedFirstSync = true
         try save(state)
         try store.write(ownManifest)
 
-        // 6. Bestanden in de bibliotheek opruimen waar niemand meer naar verwijst.
-        var referenced = Set<String>()
-        for manifest in everyone {
-            for record in manifest.records.values where record.present { referenced.insert(record.storedName) }
-            for entry in manifest.trash where entry.removedAt >= cutoff { referenced.insert(entry.storedName) }
-        }
-        let graceCutoff = now.adding(seconds: -config.cleanupGracePeriod).date
-        for file in store.storedFiles() where !referenced.contains(file.name) && file.modified < graceCutoff {
-            store.deleteStored(at: file.url)
+        // 6. Bestanden opruimen waar niemand meer naar verwijst: in je eigen bibliotheek, en in teams
+        // waar je mag schrijven.
+        cleanUp(store, manifests: everyone, now: now, cutoff: cutoff)
+        for team in teams where team.available && team.canWrite {
+            var own = team.store.manifest(for: config.deviceID, deviceName: me, now: now)
+            let before = own.trash.count
+            own.trash.removeAll { $0.removedAt < cutoff }
+            if own.trash.count != before { _ = try? team.store.write(own) }
+            cleanUp(team.store, manifests: team.manifests, now: now, cutoff: cutoff)
         }
 
         return report
@@ -299,7 +597,19 @@ public final class SyncEngine {
 
     // MARK: Hulpjes
 
-    /// Alle prullenbak-items van alle Macs, zonder dubbele en zonder fonts die er inmiddels weer zijn.
+    private func cleanUp(_ library: LibraryStore, manifests: [DeviceManifest], now: Timestamp, cutoff: Timestamp) {
+        var referenced = Set<String>()
+        for manifest in manifests {
+            for record in manifest.records.values where record.present { referenced.insert(record.storedName) }
+            for entry in manifest.trash where entry.removedAt >= cutoff { referenced.insert(entry.storedName) }
+        }
+        let graceCutoff = now.adding(seconds: -config.cleanupGracePeriod).date
+        for file in library.storedFiles() where !referenced.contains(file.name) && file.modified < graceCutoff {
+            library.deleteStored(at: file.url)
+        }
+    }
+
+    /// Prullenbak-items uit manifesten, zonder dubbele en zonder fonts die er inmiddels weer zijn.
     private func trashListing(_ manifests: [DeviceManifest], winners: [String: LibraryRecord], since cutoff: Timestamp) -> [TrashEntry] {
         var byName: [String: TrashEntry] = [:]
         for entry in manifests.flatMap(\.trash) where entry.removedAt >= cutoff {
@@ -307,7 +617,7 @@ public final class SyncEngine {
             if let existing = byName[entry.storedName], existing.removedAt >= entry.removedAt { continue }
             byName[entry.storedName] = entry
         }
-        return byName.values.sorted { $0.removedAt > $1.removedAt }
+        return Array(byName.values)
     }
 
     /// Zet een font in de Fonts-map. Eerst als verborgen tijdelijk bestand, zodat macOS

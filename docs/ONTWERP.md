@@ -25,9 +25,39 @@ Dit zijn de afspraken uit de ontwerpsessie, plus de technische uitwerking. Nieuw
 
 ## Volgorde van bouwen
 
-1. **Versie 1 (nu):** persoonlijke sync tussen je eigen Macs (samenvoegen), prullenbak, conflictafhandeling op versie, overzicht bij de eerste sync, "Niet syncen".
-2. **Versie 2:** teambibliotheek. Een gedeelde iCloud Drive-map die je zelf kiest met "Kies teammap", de knop "Deel met team" plus slepen naar het menubalkicoon, rechten via iCloud-delen, en een automatische Font Book-collectie "Team – …". Haal je een font uit het team, dan verdwijnt hij bij iedereen, behalve bij wie hem ook persoonlijk heeft.
+1. **Versie 1 (klaar):** persoonlijke sync tussen je eigen Macs (samenvoegen), prullenbak, conflictafhandeling op versie, overzicht bij de eerste sync, "Niet syncen". In 0.1.1 kwam de fontlijst per familie erbij.
+2. **Versie 2 (klaar, 0.2.0):** teambibliotheek. Een gedeelde iCloud Drive-map die je zelf kiest met "Kies teammap", de knop "Deel met team" plus slepen naar het menubalkicoon, rechten via iCloud-delen, en een automatische Font Book-collectie "Team – …". Haal je een font uit het team, dan verdwijnt hij bij iedereen, behalve bij wie hem ook persoonlijk heeft.
 3. **Versie 3:** eigen Font Book-collecties syncen (via `NSFontCollection`), de modus "hoofd-Mac" (extra fonts op een volgende Mac blijven staan als "alleen lokaal", met een knop "Opschonen"), en meerdere teambibliotheken.
+
+## Teambibliotheek (versie 2)
+
+### Keuzes die tijdens het bouwen zijn gemaakt
+
+| Vraag | Keuze |
+| --- | --- |
+| Slepen naar het menubalkicoon | Kan niet met de menubalk-bouwsteen van macOS. In plaats daarvan sleep je naar het vak in het tabblad **Team** |
+| Teamfont verwijderd in Font Book | Komt terug, want het team bepaalt. Wil je hem niet op deze Mac, zet dan **Niet syncen** aan |
+| Teamfonts en je persoonlijke bibliotheek | Een font dat Typesetter uit een team installeert, wordt geen persoonlijk font. Een font dat je zelf installeert is altijd persoonlijk, ook als het team precies hetzelfde bestand heeft |
+| Lidmaatschap per Mac | Elke Mac kiest zelf of hij lid is. Lid zijn op je MacBook zet het team niet automatisch op je Mac mini |
+| Team verlaten | Fonts die deze Mac alleen via dat team had, gaan naar de Prullenmand. Fonts die je zelf had, blijven |
+| Teammap onbereikbaar | Teamfonts blijven staan, er verandert niets, en ze worden ook geen persoonlijke fonts. Typesetter meldt het probleem |
+| Versies tussen team en persoonlijk | Ook hier wint het hoogste versienummer. Je persoonlijke bibliotheek krijgt de nieuwere versie dan ook |
+| Rechten | Via iCloud-delen. Typesetter test of het in de teammap mag schrijven; zo niet, dan kun je alleen kijken |
+| Aantal teams | De app toont nu één team; de opbouw ondersteunt er meer |
+
+### Teammap
+
+Dezelfde opbouw als de persoonlijke bibliotheek, plus `team.json` (team-ID en naam):
+
+```
+Studio Team/        (gedeeld via iCloud Drive)
+  team.json
+  Fonts/
+  Devices/<id>.json   alleen leden met schrijfrechten hebben hier een bestand
+```
+
+Een lid met schrijfrechten schrijft alleen naar zijn eigen manifest als hij iets deelt, weghaalt of terugzet. Voor de rest leest Typesetter alleen.
+Per Mac houdt `state.json` bij welke fonts Typesetter uit welk team heeft geïnstalleerd (`teamKeys`).
 
 ## Hoe de sync werkt
 

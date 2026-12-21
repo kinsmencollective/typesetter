@@ -98,6 +98,53 @@ public final class LibraryStore {
         try? fm.removeItem(at: url)
     }
 
+    // MARK: Team
+
+    private var descriptorURL: URL { root.appendingPathComponent(TeamDescriptor.fileName) }
+
+    /// `team.json`, als deze map een teambibliotheek is.
+    public func readDescriptor() -> TeamDescriptor? {
+        guard let data = try? Data(contentsOf: descriptorURL) else {
+            if fm.fileExists(atPath: root.appendingPathComponent(".\(TeamDescriptor.fileName).icloud").path) {
+                requestDownload(descriptorURL)
+            }
+            return nil
+        }
+        return try? JSONDecoder().decode(TeamDescriptor.self, from: data)
+    }
+
+    public func writeDescriptor(_ descriptor: TeamDescriptor) throws {
+        try Self.encoder.encode(descriptor).write(to: descriptorURL, options: .atomic)
+    }
+
+    public var exists: Bool {
+        var isDirectory: ObjCBool = false
+        return fm.fileExists(atPath: root.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+
+    /// Of deze Mac in de map mag schrijven. Bij een gedeelde map met alleen leesrechten niet.
+    public func canWrite(as deviceID: String) -> Bool {
+        let probe = devicesDirectory.appendingPathComponent(".write-test-\(deviceID)")
+        do {
+            try fm.createDirectory(at: devicesDirectory, withIntermediateDirectories: true)
+            try Data().write(to: probe)
+            try fm.removeItem(at: probe)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Het manifest van één Mac, of een leeg manifest als die er nog geen heeft.
+    public func manifest(for deviceID: String, deviceName: String, now: Timestamp) -> DeviceManifest {
+        let existing = readManifests().manifests.first { $0.deviceID == deviceID }
+        var manifest = existing ?? DeviceManifest(format: DeviceManifest.currentFormat, deviceID: deviceID,
+                                                  deviceName: deviceName, updatedAt: now, records: [:], trash: [])
+        manifest.deviceName = deviceName
+        manifest.updatedAt = now
+        return manifest
+    }
+
     // MARK: Devices
 
     private func manifestURL(_ deviceID: String) -> URL {

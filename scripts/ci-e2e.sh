@@ -21,7 +21,7 @@ echo "testfont: $SRC"
 cp "$SRC" "$FONT"
 
 PID=""
-start_app() { TYPESETTER_AUTO_CONFIRM=1 "$APP" >"$LOGS/$1" 2>&1 & PID=$!; }
+start_app() { local log="$1"; shift; env TYPESETTER_AUTO_CONFIRM=1 "$@" "$APP" >"$LOGS/$log" 2>&1 & PID=$!; }
 stop_app() { kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; }
 wait_for() { # beschrijving, commando
   local what="$1"; shift
@@ -40,7 +40,7 @@ try:
 except Exception:
     sys.exit(1)
 want = sys.argv[2] == "true"
-sys.exit(0 if any(r["present"] == want and r["fileName"].startswith("E2E-Test") for r in m["records"].values()) else 1)
+sys.exit(0 if any(r["present"] == want and r["fileName"].startswith("E2E-") for r in m["records"].values()) else 1)
 PY
 }
 
@@ -75,6 +75,34 @@ touch -t 202001010000 "$FONT"
 start_app e2e-mac-a2.log
 wait_for "font is van Mac A gehaald" test ! -f "$FONT"
 ls "$HOME/.Trash" | grep -q 'E2E-Test' && echo "✓ font staat in de Prullenmand" || echo "(Prullenmand niet te controleren)"
+stop_app
+
+echo "== Team: Mac A maakt team Studio en deelt zijn fonts"
+TEAM="$ICLOUD/Studio Team"
+rm -rf "$SUPPORT" "$LIB" "$TEAM" "$RUNNER_TEMP/support-mac-a" "$RUNNER_TEMP/support-mac-b"
+rm -f "$FONTS"/E2E-*.ttf
+mkdir -p "$TEAM"
+cp "$SRC" "$FONTS/E2E-Team.ttf"
+start_app e2e-team-a.log TYPESETTER_JOIN_TEAM="$TEAM" TYPESETTER_TEAM_NAME=Studio TYPESETTER_E2E_SHARE_ALL=1
+wait_for "team.json is aangemaakt" test -f "$TEAM/team.json"
+team_has_font() { ls "$TEAM/Fonts/" 2>/dev/null | grep -q 'E2E-Team.ttf'; }
+wait_for "font staat in de teammap" team_has_font
+stop_app
+
+echo "== Team: Mac B (eigen bibliotheek, zonder het font) wordt lid"
+mv "$SUPPORT" "$RUNNER_TEMP/support-team-a"
+rm -rf "$LIB"
+rm "$FONTS/E2E-Team.ttf"
+start_app e2e-team-b.log TYPESETTER_JOIN_TEAM="$TEAM"
+wait_for "teamfont is op Mac B geïnstalleerd" test -f "$FONTS/E2E-Team.ttf"
+has_collection() { ls "$HOME/Library/FontCollections/" 2>/dev/null | grep -q 'Studio'; }
+wait_for "Font Book-collectie 'Team – Studio' bestaat" has_collection
+sleep 3
+B_ID=$(cat "$SUPPORT/device-id")
+if manifest_says "$B_ID" true; then
+  echo "✗ teamfont is in de persoonlijke bibliotheek van Mac B beland"; exit 1
+fi
+echo "✓ teamfont staat niet in de persoonlijke bibliotheek van Mac B"
 stop_app
 
 echo "== Klaar: alle stappen geslaagd"

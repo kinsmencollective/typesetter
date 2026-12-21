@@ -4,7 +4,7 @@ import SwiftUI
 import TypesetterCore
 
 struct MenuContentView: View {
-    enum Tab: Hashable { case fonts, trash, settings }
+    enum Tab: Hashable { case fonts, team, trash, settings }
 
     @EnvironmentObject private var coordinator: SyncCoordinator
     @State private var tab: Tab = .fonts
@@ -15,6 +15,7 @@ struct MenuContentView: View {
             banner
             Picker("", selection: $tab) {
                 Text(L10n.t("Fonts", "Fonts")).tag(Tab.fonts)
+                Text(L10n.t("Team", "Team")).tag(Tab.team)
                 Text(L10n.t("Prullenbak", "Trash")).tag(Tab.trash)
                 Text(L10n.t("Instellingen", "Settings")).tag(Tab.settings)
             }
@@ -23,12 +24,14 @@ struct MenuContentView: View {
 
             switch tab {
             case .fonts: FontsTab()
+            case .team: TeamTab()
             case .trash: TrashTab()
             case .settings: SettingsTab()
             }
         }
         .padding(12)
-        .frame(width: 360, height: 500)
+        .frame(width: 380, height: 520)
+        .onAppear { if coordinator.initialTab == "team" { tab = .team } }
     }
 
     // MARK: Kop
@@ -235,6 +238,11 @@ struct FamilyRow: View {
             .help(L10n.t("Hele familie syncen of niet", "Sync the whole family or not"))
         }
         .opacity(group.syncedCount == 0 ? 0.6 : 1)
+        .contextMenu {
+            TeamMenuItems(keys: group.fonts.map(\.key),
+                          inTeams: group.fonts.dropFirst().reduce(Set(group.fonts.first?.teamIDs ?? [])) { $0.intersection($1.teamIDs) },
+                          displayName: group.name)
+        }
     }
 
     private var details: String {
@@ -246,6 +254,8 @@ struct FamilyRow: View {
         } else if excluded > 0 {
             text += L10n.t(" · \(excluded) niet syncen", " · \(excluded) not synced")
         }
+        let teamIDs = Set(group.fonts.flatMap(\.teamIDs))
+        for id in teamIDs.sorted() { text += " · " + coordinator.teamName(id) }
         return text
     }
 }
@@ -277,13 +287,44 @@ struct FontRow: View {
                                 : L10n.t("Wordt gesynct", "Syncing"))
         }
         .opacity(font.excluded ? 0.6 : 1)
+        .contextMenu {
+            TeamMenuItems(keys: [font.key], inTeams: Set(font.teamIDs), displayName: font.displayName)
+        }
     }
 
     private var details: String {
         var parts: [String] = inFamily ? [] : [font.family]
         if !font.versionString.isEmpty { parts.append(font.versionString) }
         if font.excluded { parts.append(L10n.t("niet syncen", "not synced")) }
+        parts += font.teamIDs.map { coordinator.teamName($0) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Rechtsklik-menu: delen met of weghalen uit een team.
+struct TeamMenuItems: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let keys: [String]
+    /// Teams waar (alle) fonts al in zitten.
+    let inTeams: Set<String>
+    let displayName: String
+
+    var body: some View {
+        let teams = coordinator.teams.filter { $0.available && $0.canWrite }
+        if teams.isEmpty {
+            Text(L10n.t("Geen team om mee te delen", "No team to share with"))
+        }
+        ForEach(teams) { team in
+            if inTeams.contains(team.teamID) {
+                Button(L10n.t("Haal uit \(team.name)…", "Remove from \(team.name)…")) {
+                    coordinator.remove(keys, from: team, displayName: displayName)
+                }
+            } else {
+                Button(L10n.t("Deel met \(team.name)", "Share with \(team.name)")) {
+                    coordinator.share(keys, with: team)
+                }
+            }
+        }
     }
 }
 
@@ -330,6 +371,7 @@ struct TrashRow: View {
             case .deleted:
                 Button(L10n.t("Zet terug", "Restore")) { coordinator.restore(entry) }
                     .controlSize(.small)
+                    .disabled(!canRestore)
             case .replaced:
                 // Een oudere versie terugzetten heeft geen zin: de nieuwste versie wint altijd.
                 // Wel kun je het bestand zelf pakken.
@@ -340,8 +382,18 @@ struct TrashRow: View {
         }
     }
 
+    /// Een teamfont terugzetten mag alleen met schrijfrechten in dat team.
+    private var canRestore: Bool {
+        guard let id = entry.library else { return true }
+        return coordinator.teams.first { $0.teamID == id }?.canWrite ?? false
+    }
+
     private var details: String {
         let when = L10n.relative(entry.removedAt.date)
+        if let id = entry.library {
+            let team = coordinator.teamName(id)
+            return L10n.t("Uit \(team) gehaald \(when) door \(entry.removedBy)", "Removed from \(team) \(when) by \(entry.removedBy)")
+        }
         let version = entry.versionString.isEmpty ? "" : " · \(entry.versionString)"
         switch entry.reason {
         case .deleted:

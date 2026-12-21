@@ -73,6 +73,11 @@ jobs:
           sleep 8
           screencapture -x menu-demo.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_TAB=team build/Typesetter.app/Contents/MacOS/Typesetter > demo-team-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x team-demo.png
+          kill $PID || true
 
       - name: Publish release
         env:

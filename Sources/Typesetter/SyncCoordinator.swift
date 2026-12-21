@@ -13,6 +13,14 @@ actor SyncWorker {
     func setExcluded(_ keys: [String], _ excluded: Bool) throws { try engine.setExcluded(keys, excluded) }
     func restore(_ entry: TrashEntry) throws { try engine.restore(entry) }
     func hasCompletedFirstSync() -> Bool { engine.loadState().completedFirstSync }
+
+    func joinTeam(folder: URL, name: String?) throws -> TeamMembership { try engine.joinTeam(folder: folder, createWithName: name) }
+    func leaveTeam(_ id: String) throws -> [String] { try engine.leaveTeam(id) }
+    func share(_ keys: [String], teamID: String) throws { try engine.share(keys, withTeam: teamID) }
+    func shareFiles(_ urls: [URL], teamID: String) throws -> (shared: [String], skipped: [String]) {
+        try engine.shareFiles(urls, withTeam: teamID)
+    }
+    func remove(_ keys: [String], teamID: String) throws { try engine.remove(keys, fromTeam: teamID) }
 }
 
 /// Bepaalt wanneer er gesynct wordt en houdt bij wat de app laat zien.
@@ -119,6 +127,7 @@ final class SyncCoordinator: ObservableObject {
         configureLoginItemOnce()
 
         Task {
+            await runTestHookJoinTeam(worker)
             if await worker.hasCompletedFirstSync() {
                 firstSyncConfirmed = true
                 beginAutomaticSync()
@@ -217,6 +226,8 @@ final class SyncCoordinator: ObservableObject {
             preview = nil
             lastSync = Date()
             phase = .idle
+            FontCollections.update(for: r.teams)
+            runTestHookShareAll(r)
             if notificationsEnabled, let summary = L10n.summary(r) {
                 let names = L10n.names(r.installed + r.replaced + r.removed)
                 Notifier.post(title: "Typesetter", body: "\(summary): \(names)")
@@ -323,13 +334,23 @@ final class SyncCoordinator: ObservableObject {
     /// Families die in de lijst open staan als die verschijnt.
     private(set) var initiallyExpandedFamilies: Set<String> = []
 
+    /// Tabblad dat bij het openen gekozen is (alleen voor schermafbeeldingen).
+    private(set) var initialTab: String?
+
     func loadDemo() {
-        func font(_ family: String, _ style: String, excluded: Bool = false) -> FontSummary {
+        func font(_ family: String, _ style: String, excluded: Bool = false, team: Bool = false) -> FontSummary {
             FontSummary(key: "\(family)-\(style)".replacingOccurrences(of: " ", with: ""), displayName: "\(family) \(style)",
-                        family: family, versionString: "Version 2.001", fileName: "\(family)-\(style).otf", excluded: excluded)
+                        family: family, versionString: "Version 2.001", fileName: "\(family)-\(style).otf", excluded: excluded,
+                        teamIDs: team ? ["demo"] : [], inPersonal: !team)
         }
         var r = SyncReport()
-        r.localFonts = ["Regular", "Italic", "Medium", "Bold", "Black"].map { font("Aeonik", $0) }
+        let teamFonts = ["Regular", "Italic", "Medium", "Bold", "Black"].map { font("Aeonik", $0, team: true) }
+            + ["Regular", "Bold"].map { font("Brand Sans", $0, team: true) }
+            + [font("Brand Display", "Black", team: true)]
+        r.teams = [TeamSummary(teamID: "demo", name: "Studio", path: "/tmp", available: true, canWrite: true,
+                               fonts: teamFonts, memberNames: ["Mac mini", "MacBook", "Studio iMac"])]
+        initialTab = ProcessInfo.processInfo.environment["TYPESETTER_DEMO_TAB"]
+        r.localFonts = teamFonts
             + ["Thin", "Light", "Regular", "SemiBold", "Bold", "ExtraBold"].map { font("Archivo ExtraCondensed", $0) }
             + [font("Abril Fatface", "Regular")]
             + ["Regular", "Bold"].map { font("Aktiv Grotesk Trial", $0, excluded: true) }
@@ -357,8 +378,162 @@ final class SyncCoordinator: ObservableObject {
     }
 
     func revealInFinder(_ entry: TrashEntry) {
-        let url = Paths.library.appendingPathComponent("Fonts").appendingPathComponent(entry.storedName)
-        NSWorkspace.shared.activateFileViewerSelecting([url])
+        let root = entry.library.flatMap { id in teams.first { $0.teamID == id } }.map { URL(fileURLWithPath: $0.path) } ?? Paths.library
+        NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent("Fonts").appendingPathComponent(entry.storedName)])
+    }
+
+    // MARK: Teams
+
+    var teams: [TeamSummary] { report?.teams ?? [] }
+
+    func teamName(_ id: String) -> String { teams.first { $0.teamID == id }?.name ?? "team" }
+
+    /// Kies een gedeelde map. Is het al een teambibliotheek, dan word je lid; anders maak je een nieuw team.
+    func chooseTeamFolder() {
+        guard let worker else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = Paths.iCloudDrive
+        panel.prompt = L10n.t("Kies", "Choose")
+        panel.message = L10n.t("Kies de gedeelde iCloud Drive-map van je team, of maak een nieuwe map.",
+                               "Choose your team's shared iCloud Drive folder, or create a new folder.")
+        NSApp.activate()
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+
+        var newName: String?
+        let isTeam = FileManager.default.fileExists(atPath: folder.appendingPathComponent(TeamDescriptor.fileName).path)
+        if !isTeam {
+            guard let name = askTeamName(default: folder.lastPathComponent) else { return }
+            newName = name
+        }
+        Task {
+            do {
+                let team = try await worker.joinTeam(folder: folder, name: newName)
+                message = isTeam
+                    ? L10n.t("Je bent lid van \(team.name). De teamfonts komen nu binnen.", "You joined \(team.name). Team fonts are on their way.")
+                    : L10n.t("Team \(team.name) is gemaakt. Deel de map in de Finder met je collega's (rechtsklik → Deel).",
+                             "Team \(team.name) was created. Share the folder with your colleagues in Finder (right-click → Share).")
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    private func askTeamName(default name: String) -> String? {
+        let alert = NSAlert()
+        alert.messageText = L10n.t("Nieuw team maken", "Create a new team")
+        alert.informativeText = L10n.t("Deze map is nog geen teambibliotheek. Hoe heet het team?",
+                                       "This folder isn't a team library yet. What's the team called?")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = name
+        alert.accessoryView = field
+        alert.addButton(withTitle: L10n.t("Maak team", "Create team"))
+        alert.addButton(withTitle: L10n.t("Annuleer", "Cancel"))
+        alert.window.initialFirstResponder = field
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+
+    func leaveTeam(_ team: TeamSummary) {
+        guard let worker else { return }
+        guard confirm(L10n.t("Team \(team.name) verlaten?", "Leave team \(team.name)?"),
+                      L10n.t("Fonts die je alleen via dit team hebt, gaan van deze Mac af (naar de Prullenmand). Fonts die je zelf hebt geïnstalleerd blijven staan.",
+                             "Fonts you only have through this team are removed from this Mac (to the Trash). Fonts you installed yourself stay."),
+                      button: L10n.t("Verlaat team", "Leave team")) else { return }
+        Task {
+            do {
+                let removed = try await worker.leaveTeam(team.teamID)
+                message = L10n.t("Je hebt \(team.name) verlaten. \(L10n.fonts(removed.count)) van deze Mac gehaald.",
+                                 "You left \(team.name). Removed \(L10n.fonts(removed.count)) from this Mac.")
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    func share(_ keys: [String], with team: TeamSummary) {
+        guard let worker, !keys.isEmpty else { return }
+        Task {
+            do {
+                try await worker.share(keys, teamID: team.teamID)
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    func shareFiles(_ urls: [URL], with team: TeamSummary) {
+        guard let worker, !urls.isEmpty else { return }
+        Task {
+            do {
+                let result = try await worker.shareFiles(urls, teamID: team.teamID)
+                var text = L10n.t("\(L10n.fonts(result.shared.count)) gedeeld met \(team.name).",
+                                  "Shared \(L10n.fonts(result.shared.count)) with \(team.name).")
+                if !result.skipped.isEmpty {
+                    text += L10n.t(" Overgeslagen (geen TTF/OTF): \(L10n.names(result.skipped)).",
+                                   " Skipped (not TTF/OTF): \(L10n.names(result.skipped)).")
+                }
+                message = text
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    func remove(_ keys: [String], from team: TeamSummary, displayName: String) {
+        guard let worker, !keys.isEmpty else { return }
+        guard confirm(L10n.t("\(displayName) uit \(team.name) halen?", "Remove \(displayName) from \(team.name)?"),
+                      L10n.t("Het verdwijnt bij alle teamleden, behalve bij wie het zelf heeft geïnstalleerd. Je kunt het 30 dagen terugzetten vanuit de prullenbak.",
+                             "It disappears for all team members, except those who installed it themselves. You can restore it from the trash for 30 days."),
+                      button: L10n.t("Haal uit team", "Remove from team")) else { return }
+        Task {
+            do {
+                try await worker.remove(keys, teamID: team.teamID)
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    func revealTeam(_ team: TeamSummary) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: team.path)])
+    }
+
+    private func confirm(_ title: String, _ text: String, button: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: L10n.t("Annuleer", "Cancel"))
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    // MARK: Test-haakjes (alleen voor de automatische test op GitHub)
+
+    private var didShareAllForTest = false
+
+    private func runTestHookJoinTeam(_ worker: SyncWorker) async {
+        guard let path = ProcessInfo.processInfo.environment["TYPESETTER_JOIN_TEAM"] else { return }
+        let name = ProcessInfo.processInfo.environment["TYPESETTER_TEAM_NAME"]
+        _ = try? await worker.joinTeam(folder: URL(fileURLWithPath: path, isDirectory: true), name: name)
+    }
+
+    private func runTestHookShareAll(_ r: SyncReport) {
+        guard ProcessInfo.processInfo.environment["TYPESETTER_E2E_SHARE_ALL"] == "1", !didShareAllForTest,
+              let team = r.teams.first else { return }
+        didShareAllForTest = true
+        share(r.localFonts.map(\.key), with: team)
     }
 
     func revealLibrary() {

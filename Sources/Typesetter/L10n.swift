@@ -30,6 +30,8 @@ enum L10n {
 
     static func describe(_ problem: SyncProblem) -> String {
         switch problem {
+        case .teamUnavailable(let name):
+            return t("De map van team \(name) is niet bereikbaar", "Team \(name)'s folder can't be reached")
         case .unreadableFont(let name):
             return t("Kan \(name) niet lezen als font", "Can't read \(name) as a font")
         case .unreadableDevice(let name):
@@ -45,6 +47,28 @@ enum L10n {
         if let e = error as? SyncError, e == .fontsFolderLooksEmpty {
             return t("Je Fonts-map lijkt ineens leeg. Uit voorzorg is er niets gesynct.",
                      "Your Fonts folder suddenly looks empty. To be safe, nothing was synced.")
+        }
+        if let e = error as? TeamError {
+            switch e {
+            case .notATeamFolder:
+                return t("Deze map is geen teambibliotheek.", "This folder isn't a team library.")
+            case .isPersonalLibrary:
+                return t("Dit is je persoonlijke bibliotheek; kies een andere (gedeelde) map voor het team.",
+                         "This is your personal library; choose another (shared) folder for the team.")
+            case .alreadyMember(let name):
+                return t("Je bent al lid van \(name).", "You're already a member of \(name).")
+            case .unknownTeam:
+                return t("Dit team bestaat niet meer op deze Mac.", "This team no longer exists on this Mac.")
+            case .unavailable(let name):
+                return t("De map van \(name) is niet bereikbaar. Is hij nog met je gedeeld?",
+                         "\(name)'s folder can't be reached. Is it still shared with you?")
+            case .readOnly(let name):
+                return t("Je mag in \(name) alleen kijken, niet wijzigen. Vraag de eigenaar van de map om schrijfrechten.",
+                         "You can only view \(name), not change it. Ask the folder's owner for write access.")
+            case .fileNotAvailable(let name):
+                return t("\(name) staat nog niet op deze Mac; iCloud is hem nog aan het ophalen. Probeer het zo nog eens.",
+                         "\(name) isn't on this Mac yet; iCloud is still fetching it. Try again shortly.")
+            }
         }
         return error.localizedDescription
     }

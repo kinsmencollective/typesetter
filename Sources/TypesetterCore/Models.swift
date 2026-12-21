@@ -72,8 +72,10 @@ public struct TrashEntry: Codable, Equatable, Identifiable, Sendable {
     public var reason: Reason
     public var removedAt: Timestamp
     public var removedBy: String
+    /// ID van het team waar het font uit gehaald is; `nil` voor je persoonlijke bibliotheek.
+    public var library: String?
 
-    init(record: LibraryRecord, reason: Reason, at time: Timestamp, by device: String) {
+    init(record: LibraryRecord, reason: Reason, at time: Timestamp, by device: String, library: String? = nil) {
         key = record.key
         storedName = record.storedName
         sha256 = record.sha256
@@ -85,6 +87,7 @@ public struct TrashEntry: Codable, Equatable, Identifiable, Sendable {
         self.reason = reason
         removedAt = time
         removedBy = device
+        self.library = library
     }
 }
 
@@ -107,9 +110,29 @@ public struct DeviceManifest: Codable, Equatable, Sendable {
     }
 }
 
+/// Een team waar deze Mac lid van is.
+public struct TeamMembership: Codable, Equatable, Sendable {
+    public var teamID: String
+    public var name: String
+    /// Pad naar de gedeelde map (in iCloud Drive).
+    public var path: String
+
+    public var url: URL { URL(fileURLWithPath: path, isDirectory: true) }
+}
+
+/// `team.json` in de gedeelde map: maakt een gewone map tot teambibliotheek.
+public struct TeamDescriptor: Codable, Equatable, Sendable {
+    public static let fileName = "team.json"
+    public var format: Int
+    public var teamID: String
+    public var name: String
+    public var createdAt: Timestamp
+    public var createdBy: String
+}
+
 /// Wat deze Mac lokaal bewaart (in Application Support).
 public struct LocalState: Codable, Equatable, Sendable {
-    /// Wat deze Mac over elk font heeft afgesproken met de bibliotheek.
+    /// Wat deze Mac over elk font heeft afgesproken met de persoonlijke bibliotheek.
     public var records: [String: LibraryRecord] = [:]
     /// Pad van elk font, relatief aan de Fonts-map.
     public var localPaths: [String: String] = [:]
@@ -118,8 +141,29 @@ public struct LocalState: Codable, Equatable, Sendable {
     /// Prullenbak-items die deze Mac heeft aangemaakt.
     public var trash: [TrashEntry] = []
     public var completedFirstSync = false
+    /// Teams waar deze Mac lid van is.
+    public var teams: [TeamMembership] = []
+    /// Per team: welke fonts (sleutel → hash) dat team levert, zoals laatst gezien.
+    /// Zo worden teamfonts nooit per ongeluk persoonlijke fonts, ook niet als de teammap even weg is.
+    public var teamKeys: [String: [String: String]] = [:]
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case records, localPaths, excluded, trash, completedFirstSync, teams, teamKeys
+    }
+
+    // Oudere versies van dit bestand missen velden; die krijgen dan hun standaardwaarde.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        records = try c.decodeIfPresent([String: LibraryRecord].self, forKey: .records) ?? [:]
+        localPaths = try c.decodeIfPresent([String: String].self, forKey: .localPaths) ?? [:]
+        excluded = try c.decodeIfPresent(Set<String>.self, forKey: .excluded) ?? []
+        trash = try c.decodeIfPresent([TrashEntry].self, forKey: .trash) ?? []
+        completedFirstSync = try c.decodeIfPresent(Bool.self, forKey: .completedFirstSync) ?? false
+        teams = try c.decodeIfPresent([TeamMembership].self, forKey: .teams) ?? []
+        teamKeys = try c.decodeIfPresent([String: [String: String]].self, forKey: .teamKeys) ?? [:]
+    }
 }
 
 /// Een font op deze Mac, voor de lijst in de app.
@@ -131,14 +175,21 @@ public struct FontSummary: Identifiable, Equatable, Sendable {
     public var versionString: String
     public var fileName: String
     public var excluded: Bool
+    /// Teams die dit font leveren.
+    public var teamIDs: [String]
+    /// Staat in je persoonlijke bibliotheek.
+    public var inPersonal: Bool
 
-    public init(key: String, displayName: String, family: String, versionString: String, fileName: String, excluded: Bool) {
+    public init(key: String, displayName: String, family: String, versionString: String, fileName: String,
+                excluded: Bool, teamIDs: [String] = [], inPersonal: Bool = true) {
         self.key = key
         self.displayName = displayName
         self.family = family
         self.versionString = versionString
         self.fileName = fileName
         self.excluded = excluded
+        self.teamIDs = teamIDs
+        self.inPersonal = inPersonal
     }
 }
 
@@ -164,7 +215,35 @@ public struct FontFamilyGroup: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Een team, voor de app.
+public struct TeamSummary: Identifiable, Equatable, Sendable {
+    public var id: String { teamID }
+    public var teamID: String
+    public var name: String
+    public var path: String
+    /// De gedeelde map is bereikbaar.
+    public var available: Bool
+    /// Deze Mac mag fonts toevoegen en weghalen.
+    public var canWrite: Bool
+    public var fonts: [FontSummary]
+    /// Namen van de Macs in het team.
+    public var memberNames: [String]
+
+    public init(teamID: String, name: String, path: String, available: Bool, canWrite: Bool,
+                fonts: [FontSummary], memberNames: [String]) {
+        self.teamID = teamID
+        self.name = name
+        self.path = path
+        self.available = available
+        self.canWrite = canWrite
+        self.fonts = fonts
+        self.memberNames = memberNames
+    }
+}
+
 public enum SyncProblem: Equatable, Sendable {
+    /// De map van een team is niet bereikbaar (niet meer gedeeld, of nog niet binnen).
+    case teamUnavailable(name: String)
     /// Een bestand in de Fonts-map kon niet gelezen worden als font.
     case unreadableFont(fileName: String)
     /// Het bestand van een andere Mac kon niet gelezen worden (vaak: nog niet gedownload).
@@ -196,6 +275,8 @@ public struct SyncReport: Equatable, Sendable {
     public var libraryCount = 0
     /// Namen van de Macs die meedoen.
     public var deviceNames: [String] = []
+    /// Teams waar deze Mac lid van is.
+    public var teams: [TeamSummary] = []
 
     public var changedThisMac: Bool { !(installed.isEmpty && replaced.isEmpty && removed.isEmpty) }
 

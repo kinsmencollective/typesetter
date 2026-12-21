@@ -8,7 +8,7 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 - **Font Book blijft je fontprogramma.** Typesetter werkt op de achtergrond, in de menubalk.
 - **Veilig.** Een verwijderd of vervangen font staat 30 dagen in de prullenbak van Typesetter, en bovendien in de Prullenmand van de Finder.
 
-> Status: **versie 1**, de persoonlijke sync tussen je eigen Macs. De teambibliotheek, het syncen van collecties en de modus "hoofd-Mac" volgen. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
+> Status: **versie 2**: persoonlijke sync tussen je eigen Macs plus een teambibliotheek. Het syncen van je eigen collecties en de modus "hoofd-Mac" volgen. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
 
 ## Wat er gesynct wordt
 
@@ -27,6 +27,32 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 | Allereerste sync op een Mac | Je ziet eerst een overzicht en klikt zelf op **Start sync** |
 
 Typesetter herkent een font aan zijn interne PostScript-naam, niet aan de bestandsnaam.
+
+## Teambibliotheek
+
+Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, komen bij iedereen in het team.
+
+**Een team maken**
+
+1. Kies in Typesetter onder **Team** de optie **Kies teammap…**, maak een nieuwe map in iCloud Drive en geef het team een naam.
+2. Deel die map in de Finder: rechtsklik → **Deel**. Nodig je collega's uit en kies of ze mogen wijzigen of alleen kijken.
+
+**Lid worden:** accepteer de uitnodiging, installeer Typesetter en kies onder **Team** dezelfde map.
+
+**Fonts delen:** sleep fontbestanden of mappen in het vak onder **Team**, of klik onder **Fonts** met rechts op een font of familie en kies **Deel met …**.
+
+**Regels:**
+
+| Situatie | Wat Typesetter doet |
+| --- | --- |
+| Font gedeeld met het team | Komt bij alle teamleden; in Font Book in de collectie "Team – <naam>" |
+| Font uit het team gehaald | Verdwijnt bij alle teamleden, behalve bij wie het zelf geïnstalleerd heeft. Het font staat 30 dagen in de prullenbak |
+| Teamfont verwijderd in Font Book | Komt terug. Wil je hem op jouw Mac niet, zet dan **Niet syncen** aan |
+| Teamfont op je eigen Macs | Teamfonts gaan niet naar je persoonlijke bibliotheek; elke Mac kiest zelf of hij lid is |
+| Alleen-kijken-rechten | Je krijgt alle teamfonts, maar kunt niets toevoegen of weghalen |
+| Team verlaten | Fonts die je alleen via het team had, gaan van je Mac af; je eigen fonts blijven |
+
+Let op: wat je met collega's deelt, valt onder de licentie van de fonts.
 
 ## Installeren (zonder Xcode)
 
