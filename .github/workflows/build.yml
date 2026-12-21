@@ -1,0 +1,81 @@
+# Bouwt en test Typesetter op een Mac van GitHub, en zet de app als download klaar
+# onder Releases. De logboeken komen op de branch `ci-logs`.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version | tee toolchain.log
+          swift --version 2>&1 | tee -a toolchain.log
+
+      - name: Test
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          scripts/build-app.sh 2>&1 | tee build.log
+          lipo -archs build/Typesetter.app/Contents/MacOS/Typesetter | tee -a build.log
+          codesign --verify --verbose build/Typesetter.app 2>&1 | tee -a build.log
+
+      - name: Smoke test
+        run: |
+          set -o pipefail
+          # Start de app een paar seconden: crasht hij meteen, dan faalt deze stap.
+          build/Typesetter.app/Contents/MacOS/Typesetter > smoke.log 2>&1 &
+          PID=$!
+          sleep 8
+          if kill -0 $PID 2>/dev/null; then
+            echo "draait na 8 seconden: ok" | tee -a smoke.log
+            kill $PID
+          else
+            wait $PID; echo "gestopt met code $?" | tee -a smoke.log
+            exit 1
+          fi
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+          TAG="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+          (cd build && ditto -c -k --keepParent Typesetter.app "Typesetter-${VERSION}.zip")
+          gh release create "$TAG" "build/Typesetter-${VERSION}.zip" \
+            --title "Typesetter ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Download het zip-bestand, pak het uit en sleep Typesetter naar Programma's. Zie de README voor de eerste keer openen." \
+            --target "$GITHUB_SHA" --latest | tee release.log
+
+      - name: Save logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          cp ./*.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
+          cd "$RUNNER_TEMP/logs"
+          printf 'commit: %s\nrun: %s\nstatus: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$STATUS" > status.txt
+          git init -q
+          git checkout -q -b ci-logs
+          git add -A
+          git -c user.name="Typesetter CI" -c user.email="ci@users.noreply.github.com" commit -qm "Logs van build ${GITHUB_RUN_NUMBER} (${STATUS})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
