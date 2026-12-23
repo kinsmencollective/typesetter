@@ -36,7 +36,7 @@ Hebben twee Macs de eerste keer een collectie met dezelfde naam, dan worden ze s
 ## Hoofd-Mac
 
 Standaard voegt Typesetter samen: alle Macs zijn gelijk. Wil je dat één Mac bepaalt, kies dan op die Mac
-**Instellingen → Maak deze Mac de hoofd-Mac**. Dat geldt dan voor al je Macs.
+**Instellingen → Sync-modus → Maak hoofd-Mac…**. Dat geldt dan voor al je Macs.
 
 | Situatie | Wat Typesetter doet |
 | --- | --- |
@@ -46,7 +46,7 @@ Standaard voegt Typesetter samen: alle Macs zijn gelijk. Wil je dat één Mac be
 | Teamfonts | Blijven gewoon van het team; de hoofd-Mac gaat alleen over je persoonlijke fonts |
 | Gegevens van de hoofd-Mac nog niet binnen | Er verandert niets aan je persoonlijke fonts tot ze er zijn |
 
-Terug naar samenvoegen: **Instellingen → Terug naar samenvoegen**. Fonts die "alleen lokaal" waren, gaan dan alsnog naar je andere Macs.
+Terug naar samenvoegen: **Instellingen → Sync-modus → Samenvoegen…**. Fonts die "alleen lokaal" waren, gaan dan alsnog naar je andere Macs.
 
 ## Teambibliotheek
 

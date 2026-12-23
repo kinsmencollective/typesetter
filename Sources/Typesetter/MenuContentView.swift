@@ -465,11 +465,11 @@ struct SyncModeView: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 if !coordinator.isPrimary {
-                    Button(L10n.t("Maak deze Mac de hoofd-Mac…", "Make this the main Mac…")) { coordinator.makePrimary() }
+                    Button(L10n.t("Maak hoofd-Mac…", "Make main Mac…")) { coordinator.makePrimary() }
                         .buttonStyle(.kinsmen(.outline, .sm))
                 }
                 if coordinator.mode?.kind == .primary {
-                    Button(L10n.t("Terug naar samenvoegen…", "Back to merging…")) { coordinator.useMergeMode() }
+                    Button(L10n.t("Samenvoegen…", "Merge again…")) { coordinator.useMergeMode() }
                         .buttonStyle(.kinsmen(.outline, .sm))
                 }
             }
