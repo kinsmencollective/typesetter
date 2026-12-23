@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             coordinator.start()
         }
+        if ProcessInfo.processInfo.environment["TYPESETTER_LIBRARY"] == "1" {
+            LibraryWindow.shared.show(coordinator: coordinator)
+        }
     }
 
     /// Alleen voor de automatische test: het menu met voorbeelddata in een gewoon venster,

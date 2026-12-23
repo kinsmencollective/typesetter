@@ -52,6 +52,13 @@ struct MenuContentView: View {
                 }
             }
             Spacer()
+            Button {
+                LibraryWindow.shared.show(coordinator: coordinator)
+            } label: {
+                Image(systemName: "rectangle.split.3x1")
+            }
+            .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
+            .help(L10n.t("Open de bibliotheek met alle fonts op deze Mac", "Open the library with all fonts on this Mac"))
             if coordinator.phase == .syncing {
                 ProgressView().controlSize(.small).frame(width: 32, height: 32)
             } else {

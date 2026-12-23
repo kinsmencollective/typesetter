@@ -10,6 +10,18 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 
 > Status: **versie 3**: persoonlijke sync tussen je eigen Macs, je Font Book-collecties, de modus "hoofd-Mac" en een of meer teambibliotheken. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
 
+## Bibliotheek: alle fonts op je Mac
+
+Met de knop naast **Sync nu** open je een eigen venster met **alle** fonts die op deze Mac actief zijn: je eigen
+fonts, teamfonts, systeemfonts van Apple, Adobe Fonts en de rest.
+
+- Links kies je de bron (Alle, Mijn fonts, Team, Systeem, Adobe Fonts, Overig), een klant of een collectie.
+- Bovenin zoek je op naam, familie of klant, filter je op soort (schreefloos, schreef, monospace, script, display,
+  symbolen), typ je je eigen voorbeeldtekst en kies je de grootte.
+- Klik op een font voor de details: versie, maker, ontwerper, licentie, talen, aantal tekens, variabele assen en het
+  bestand. Eigen fonts en teamfonts kun je daar ook exporteren; bij Adobe Fonts opent de knop Creative Cloud.
+- Systeemfonts en Adobe Fonts kun je bekijken, maar niet syncen, exporteren of verwijderen.
+
 ## Wat er gesynct wordt
 
 - Fonts in `~/Library/Fonts`, de map waarin Font Book standaard installeert, inclusief submappen.
