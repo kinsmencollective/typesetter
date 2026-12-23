@@ -11,6 +11,7 @@ enum KChrome {
     static let line = Color(red: 0x34 / 255, green: 0x34 / 255, blue: 0x3A / 255)
     static let text = Color(red: 0xF4 / 255, green: 0xF4 / 255, blue: 0xF1 / 255)
     static let muted = Color(red: 0xA1 / 255, green: 0xA1 / 255, blue: 0xA6 / 255)
+    static let warning = Color(red: 0xFF / 255, green: 0xCB / 255, blue: 0x6B / 255)
     static let nsBackground = NSColor(srgbRed: 0x0B / 255, green: 0x0B / 255, blue: 0x0C / 255, alpha: 1)
 }
 
@@ -43,6 +44,7 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
             catalog.reload()
         }
         catalog.update(localFonts: coordinator.localFonts)
+        catalog.update(report: coordinator.report)
         // Zolang het venster open is: met icoon in het Dock en in ⌘-Tab.
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
@@ -88,7 +90,10 @@ struct LibraryView: View {
         .background(KChrome.background)
         .ignoresSafeArea()
         .tint(KColor.ink)
-        .onChange(of: coordinator.report) { catalog.update(localFonts: coordinator.localFonts) }
+        .onChange(of: coordinator.report) {
+            catalog.update(localFonts: coordinator.localFonts)
+            catalog.update(report: coordinator.report)
+        }
         .onChange(of: catalog.fonts) { applyEnvironmentOnce() }
         .onChange(of: filter.search) { if !filter.search.isEmpty { mode = .fonts } }
         .onChange(of: filter.scope) { mode = .fonts }
@@ -96,7 +101,20 @@ struct LibraryView: View {
 
     // MARK: Kaart
 
+    @ViewBuilder
     private var card: some View {
+        if filter.scope == .problems {
+            ProblemsView()
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(KColor.page))
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        } else {
+            fontsCard
+        }
+    }
+
+    private var fontsCard: some View {
         let families = filter.apply(catalog.fonts)
         return VStack(alignment: .leading, spacing: 18) {
             cardHeader(families)
@@ -153,6 +171,7 @@ struct LibraryView: View {
         case .team(let id): return id.map(coordinator.teamName) ?? L10n.t("Team", "Team")
         case .client(let name): return name
         case .collection(let name, _): return name
+        case .problems: return L10n.t("Problemen", "Problems")
         }
     }
 
@@ -289,6 +308,7 @@ struct LibraryView: View {
         switch env["TYPESETTER_LIBRARY_MODE"] {
         case "compare": mode = .compare
         case "glyphs": mode = .glyphs
+        case "problems": filter.scope = .problems
         default: break
         }
     }
@@ -428,6 +448,12 @@ struct LibrarySidebar: View {
                 item(.source(.system), "apple.logo", L10n.t("Systeem", "System"), count { $0.source == .system })
                 item(.source(.adobe), "a.square", "Adobe Fonts", count { $0.source == .adobe })
                 item(.source(.other), "tray", L10n.t("Overig", "Other"), count { $0.source == .other })
+                SidebarItem(icon: "exclamationmark.triangle", title: L10n.t("Problemen", "Problems"),
+                            count: catalog.issues.count, isSelected: filter.scope == .problems,
+                            warning: !catalog.issues.isEmpty) {
+                    filter.scope = .problems
+                }
+                .padding(.top, 10)
 
                 let clients = Array(Set(catalog.fonts.compactMap(\.client))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
                 if !clients.isEmpty {
@@ -476,6 +502,8 @@ struct SidebarItem: View {
     let title: String
     let count: Int
     let isSelected: Bool
+    /// Telling in een waarschuwingskleur (bij Problemen).
+    var warning = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -487,8 +515,16 @@ struct SidebarItem: View {
                     .frame(width: 18)
                 Text(title).font(KFont.body(14, weight: 500)).lineLimit(1)
                 Spacer(minLength: 4)
-                Text(count.formatted()).font(KFont.body(12, weight: 500)).monospacedDigit()
-                    .foregroundStyle(isSelected ? KChrome.background.opacity(0.6) : KChrome.muted)
+                if warning {
+                    Text(count.formatted()).font(KFont.body(12, weight: 600)).monospacedDigit()
+                        .foregroundStyle(KChrome.background)
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 22, minHeight: 20)
+                        .background(Capsule().fill(KChrome.warning))
+                } else {
+                    Text(count.formatted()).font(KFont.body(12, weight: 500)).monospacedDigit()
+                        .foregroundStyle(isSelected ? KChrome.background.opacity(0.6) : KChrome.muted)
+                }
             }
             .foregroundStyle(isSelected ? KChrome.background : KChrome.text)
             .padding(.horizontal, 14)

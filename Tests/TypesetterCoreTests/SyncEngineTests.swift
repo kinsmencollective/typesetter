@@ -333,3 +333,30 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(b.files(), ["X.otf"])
     }
 }
+
+extension SyncEngineTests {
+    func testDuplicateFilesAreReportedAndRemovedWithoutAffectingOtherMac() throws {
+        try a.add("Aeonik-Regular.otf", TestFont.make("Aeonik-Regular", version: "Version 2.000", revision: 2))
+        try a.add("Aeonik-Regular 2.otf", TestFont.make("Aeonik-Regular", version: "Version 1.000", revision: 1, salt: "oud"))
+        let ra = try a.sync()
+        XCTAssertEqual(ra.duplicateFiles.map(\.relativePath), ["Aeonik-Regular 2.otf"])
+        XCTAssertEqual(ra.duplicateFiles.first?.keptPath, "Aeonik-Regular.otf")
+        XCTAssertEqual(ra.duplicateFiles.first?.versionString, "Version 1.000")
+        try b.sync()
+        XCTAssertEqual(b.files(), ["Aeonik-Regular.otf"])
+
+        // Het bestand dat de sync gebruikt, gaat nooit weg, ook niet als je erom vraagt.
+        let removed = try a.engine.removeDuplicateFiles(["Aeonik-Regular 2.otf", "Aeonik-Regular.otf"])
+        XCTAssertEqual(removed, ["Aeonik-Regular 2.otf"])
+        XCTAssertEqual(a.files(), ["Aeonik-Regular.otf"])
+        XCTAssertEqual(a.trashed, ["Aeonik-Regular 2.otf"])
+
+        let ra2 = try a.sync()
+        XCTAssertTrue(ra2.duplicateFiles.isEmpty)
+        XCTAssertFalse(ra2.changedThisMac)
+        XCTAssertTrue(ra2.uploaded.isEmpty)
+        let rb = try b.sync()
+        XCTAssertFalse(rb.changedThisMac, "de andere Mac merkt niets")
+        XCTAssertEqual(b.files(), ["Aeonik-Regular.otf"])
+    }
+}

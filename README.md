@@ -25,6 +25,10 @@ fonts, teamfonts, systeemfonts van Apple, Adobe Fonts en de rest.
   tekst en grootte.
 - **Tekens**: alle tekens van een font, per groep (hoofdletters, kleine letters, cijfers, leestekens, symbolen,
   accenten). Klik op een teken voor de naam, de Unicode-code en een knop om het te kopiëren.
+- **Problemen** (in de zijbalk): Typesetter zoekt dubbele fonts (ook tussen je eigen fonts, die van Apple,
+  Adobe Fonts en /Library/Fonts), kapotte bestanden en verouderde Type 1-fonts, met uitleg per soort. Extra
+  exemplaren in je eigen Fonts-map ruim je met één klik op: ze gaan naar de Prullenmand, het exemplaar met de
+  hoogste versie blijft staan, en je andere Mac merkt er niets van.
 - Het venster heeft dezelfde opbouw als KC Plugin Manager: een donkere rand met kop en voet, en een lichte kaart.
 
 ## Wat er gesynct wordt

@@ -202,6 +202,20 @@ public final class SyncEngine {
         return removed
     }
 
+    /// Haalt extra bestanden van hetzelfde font uit de Fonts-map (naar de Prullenmand). Alleen bestanden die de
+    /// sync níet gebruikt gaan weg, dus voor je andere Macs verandert er niets.
+    /// - Returns: de paden (relatief aan de Fonts-map) die weg zijn.
+    public func removeDuplicateFiles(_ relativePaths: [String]) throws -> [String] {
+        let wanted = Set(relativePaths)
+        let scan = scanner.scan(config.fontsDirectory)
+        var removed: [String] = []
+        for extra in scan.duplicates.values.joined() where wanted.contains(extra.relativePath) {
+            try moveToTrash(extra.url)
+            removed.append(extra.relativePath)
+        }
+        return removed.sorted()
+    }
+
     // MARK: Exporteren
 
     /// Kopieert de originele bestanden van fonts naar een map, met hun eigen bestandsnaam.
@@ -536,6 +550,10 @@ public final class SyncEngine {
         let scan = scanner.scan(config.fontsDirectory)
         let local = scan.fonts
         report.problems += scan.problems
+        report.duplicateFiles = scan.duplicates.flatMap { key, extras in
+            extras.map { DuplicateFile(key: key, relativePath: $0.relativePath, versionString: $0.info.versionString,
+                                       keptPath: local[key]?.relativePath ?? "", keptVersionString: local[key]?.info.versionString ?? "") }
+        }.sorted { $0.relativePath < $1.relativePath }
         log("Fonts-map gelezen: \(local.count) fonts, \(scan.problems.count) problemen (\(elapsed()))")
 
         var records = state.records

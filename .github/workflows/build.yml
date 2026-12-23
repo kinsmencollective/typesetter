@@ -99,6 +99,11 @@ jobs:
           sleep 10
           screencapture -x library-glyphs.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=problems TYPESETTER_LIBRARY_DEMO_PROBLEMS=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-problems-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-problems.png
+          kill $PID || true
           TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-follower-app.log 2>&1 &
           PID=$!
           sleep 8

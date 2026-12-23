@@ -107,3 +107,64 @@ final class CompareAndCharacterTests: XCTestCase {
         XCTAssertEqual(CharacterSections.name("é"), "Latin small letter e with acute")
     }
 }
+
+final class FontIssueTests: XCTestCase {
+    let folder = "/Users/bas/Library/Fonts"
+
+    private func copy(_ ps: String, _ path: String, _ source: FontSource, family: String = "Aeonik",
+                      active: Bool = false, type1: Bool = false) -> FontFileCopy {
+        FontFileCopy(postScriptName: ps, displayName: ps, family: family, path: path, source: source,
+                     version: "1.0", active: active, type1: type1)
+    }
+
+    func testFindsAndClassifiesProblems() {
+        let copies = [
+            // Twee keer in je eigen map: de extra is op te ruimen.
+            copy("Aeonik-Regular", "\(folder)/Aeonik-Regular.otf", .mine, active: true),
+            copy("Aeonik-Regular", "\(folder)/Aeonik-Regular 2.otf", .mine),
+            copy("Aeonik-Bold", "\(folder)/Aeonik-Bold.otf", .mine, active: true),
+            copy("Aeonik-Bold", "\(folder)/old/Aeonik-Bold.otf", .mine),
+            // Een eigen Helvetica naast die van Apple.
+            copy("Helvetica", "/System/Library/Fonts/Helvetica.ttc", .system, family: "Helvetica", active: true),
+            copy("Helvetica", "\(folder)/Helvetica.ttf", .mine, family: "Helvetica"),
+            // Adobe en los.
+            copy("Acumin-Regular", "/Users/bas/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/.1.otf", .adobe, family: "Acumin"),
+            copy("Acumin-Regular", "\(folder)/Acumin-Regular.otf", .mine, family: "Acumin", active: true),
+            // In je map en in /Library/Fonts.
+            copy("Brand-Bold", "\(folder)/Brand-Bold.otf", .mine, family: "Brand"),
+            copy("Brand-Bold", "/Library/Fonts/Brand-Bold.otf", .other, family: "Brand", active: true),
+            // Apple zelf dubbel: daar kun je niets aan doen, geen probleem.
+            copy("Osaka", "/System/Library/Fonts/Osaka.ttf", .system, family: "Osaka"),
+            copy("Osaka", "/System/Library/AssetsV2/x/Osaka.ttf", .system, family: "Osaka"),
+            // Type 1.
+            copy("OldFace-Roman", "\(folder)/OldFace", .mine, family: "Old Face", type1: true),
+            // Hetzelfde bestand twee keer gemeld is geen dubbel.
+            copy("Solo-Regular", "\(folder)/Solo.otf", .mine, family: "Solo"),
+            copy("Solo-Regular", "\(folder)/Solo.otf", .mine, family: "Solo", active: true),
+        ]
+        let duplicates = [
+            DuplicateFile(key: "Aeonik-Regular", relativePath: "Aeonik-Regular 2.otf", versionString: "1", keptPath: "Aeonik-Regular.otf", keptVersionString: "2"),
+            DuplicateFile(key: "Aeonik-Bold", relativePath: "old/Aeonik-Bold.otf", versionString: "1", keptPath: "Aeonik-Bold.otf", keptVersionString: "2"),
+        ]
+        let issues = FontIssueFinder.find(copies: copies, duplicateFiles: duplicates, fontsFolder: folder + "/", unreadable: ["kapot.ttf"])
+        XCTAssertEqual(issues.map(\.kind), [.duplicate, .shadowsSystem, .alsoAdobe, .installedTwice, .type1, .unreadable])
+        XCTAssertEqual(issues.map(\.family), ["Aeonik", "Helvetica", "Acumin", "Brand", "Old Face", ""])
+
+        let aeonik = issues[0]
+        XCTAssertEqual(aeonik.fontCount, 2)
+        XCTAssertEqual(aeonik.removablePaths, ["\(folder)/old/Aeonik-Bold.otf", "\(folder)/Aeonik-Regular 2.otf"])
+        XCTAssertEqual(aeonik.copies.first?.active, true, "het gebruikte exemplaar staat bovenaan")
+        XCTAssertTrue(issues[1].removablePaths.isEmpty, "een eigen font dat ook bij Apple staat ruimen we niet zomaar op")
+        XCTAssertEqual(issues[5].copies.map(\.fileName), ["kapot.ttf"])
+    }
+
+    func testNoProblems() {
+        let issues = FontIssueFinder.find(copies: [copy("A", "\(folder)/A.otf", .mine)], duplicateFiles: [], fontsFolder: folder)
+        XCTAssertTrue(issues.isEmpty)
+        XCTAssertFalse(CatalogFilter(scope: .problems).matches(copyFont()))
+    }
+
+    private func copyFont() -> CatalogFont {
+        CatalogFont(postScriptName: "A", displayName: "A", family: "A", style: "Regular", path: "\(folder)/A.otf", source: .mine, kind: .sans)
+    }
+}

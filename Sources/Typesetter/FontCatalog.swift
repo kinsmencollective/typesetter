@@ -9,7 +9,17 @@ import TypesetterCore
 final class FontCatalog: ObservableObject {
     @Published private(set) var fonts: [CatalogFont] = []
     @Published private(set) var loading = false
+    /// Gevonden problemen: dubbele, kapotte en verouderde fonts.
+    @Published private(set) var issues: [FontIssue] = []
+    @Published private(set) var checking = false
+    @Published private(set) var checkedOnce = false
+    private var duplicateFiles: [DuplicateFile] = []
+    private var unreadable: [String] = []
+    private var checkAgain = false
     private var observer: NSObjectProtocol?
+
+    /// Je Fonts-map, met een / erachter.
+    nonisolated static var fontsFolder: String { NSHomeDirectory() + "/Library/Fonts/" }
     /// Team en klant per PostScript-naam, uit de sync.
     private var teamInfo: [String: (teamIDs: [String], client: String?)] = [:]
 
@@ -20,6 +30,127 @@ final class FontCatalog: ObservableObject {
             object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
+    }
+
+    /// Neemt over wat de laatste sync-ronde vond, en controleert opnieuw als daar iets aan veranderd is.
+    func update(report: SyncReport?) {
+        guard let report else { return }
+        let names = report.problems.compactMap { problem -> String? in
+            if case .unreadableFont(let name) = problem { return name }
+            return nil
+        }
+        if report.duplicateFiles != duplicateFiles || names != unreadable {
+            duplicateFiles = report.duplicateFiles
+            unreadable = names
+            if checkedOnce { checkProblems() }
+        }
+    }
+
+    /// Zoekt dubbele, kapotte en verouderde fonts (op de achtergrond).
+    func checkProblems() {
+        if ProcessInfo.processInfo.environment["TYPESETTER_LIBRARY_DEMO_PROBLEMS"] == "1" {
+            issues = Self.demoIssues()
+            checkedOnce = true
+            return
+        }
+        guard !checking else { checkAgain = true; return }
+        checking = true
+        let catalog = fonts, duplicates = duplicateFiles, unreadable = unreadable
+        Task.detached(priority: .utility) {
+            let copies = Self.scanCopies(home: NSHomeDirectory(), catalog: catalog)
+            let found = FontIssueFinder.find(copies: copies, duplicateFiles: duplicates,
+                                             fontsFolder: Self.fontsFolder, unreadable: unreadable)
+            await MainActor.run {
+                self.issues = found
+                self.checking = false
+                self.checkedOnce = true
+                SyncLog.write("bibliotheek gecontroleerd: \(found.count) problemen")
+                if self.checkAgain {
+                    self.checkAgain = false
+                    self.checkProblems()
+                }
+            }
+        }
+    }
+
+    /// Alle fontbestanden in je Fonts-map en /Library/Fonts (ook dubbele, die CoreText niet allemaal toont),
+    /// aangevuld met de rest van het overzicht. Bij fonts die dubbel staan: welk exemplaar macOS gebruikt en de versies.
+    nonisolated static func scanCopies(home: String, catalog: [CatalogFont]) -> [FontFileCopy] {
+        var copies: [FontFileCopy] = []
+        var seen = Set<String>()
+        for folder in [home + "/Library/Fonts", "/Library/Fonts"] {
+            let keys: [URLResourceKey] = [.isRegularFileKey]
+            guard let files = FileManager.default.enumerator(at: URL(fileURLWithPath: folder), includingPropertiesForKeys: keys,
+                                                             options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+            for case let file as URL in files {
+                guard (try? file.resourceValues(forKeys: Set(keys)))?.isRegularFile == true,
+                      let descriptors = CTFontManagerCreateFontDescriptorsFromURL(file as CFURL) as? [CTFontDescriptor] else { continue }
+                let path = file.path
+                seen.insert(path)
+                for d in descriptors {
+                    guard let ps = CTFontDescriptorCopyAttribute(d, kCTFontNameAttribute) as? String else { continue }
+                    let family = CTFontDescriptorCopyAttribute(d, kCTFontFamilyNameAttribute) as? String ?? ps
+                    let display = CTFontDescriptorCopyAttribute(d, kCTFontDisplayNameAttribute) as? String ?? ps
+                    let format = (CTFontDescriptorCopyAttribute(d, kCTFontFormatAttribute) as? NSNumber)?.uint32Value
+                    copies.append(FontFileCopy(postScriptName: ps, displayName: display, family: family, path: path,
+                                               source: CatalogClassifier.source(path: path, home: home),
+                                               type1: format == CTFontFormat.postScript.rawValue))
+                }
+            }
+        }
+        for font in catalog where !seen.contains(font.path) && !font.path.isEmpty {
+            copies.append(FontFileCopy(postScriptName: font.postScriptName, displayName: font.displayName, family: font.family,
+                                       path: font.path, source: font.source))
+        }
+        // Alleen bij fonts die in meer dan één bestand staan: versie en welk exemplaar in gebruik is.
+        var versions: [String: String] = [:]
+        for (ps, indices) in Dictionary(grouping: copies.indices, by: { copies[$0].postScriptName })
+        where Set(indices.map { copies[$0].path }).count > 1 {
+            let active = (CTFontCopyAttribute(CTFontCreateWithName(ps as CFString, 12, nil), kCTFontURLAttribute) as? URL)?
+                .resolvingSymlinksInPath().path
+            for i in indices {
+                let path = copies[i].path
+                copies[i].active = URL(fileURLWithPath: path).resolvingSymlinksInPath().path == active
+                if versions[path] == nil {
+                    versions[path] = (try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe))
+                        .flatMap { try? FontParser.parse($0) }?.versionString ?? ""
+                }
+                copies[i].version = versions[path] ?? ""
+            }
+        }
+        return copies
+    }
+
+    /// Alleen voor schermafbeeldingen in de automatische test.
+    static func demoIssues() -> [FontIssue] {
+        let fonts = fontsFolder
+        func copy(_ ps: String, _ family: String, _ path: String, _ source: FontSource, _ version: String,
+                  active: Bool = false, removable: Bool = false, type1: Bool = false) -> FontFileCopy {
+            FontFileCopy(postScriptName: ps, displayName: ps, family: family, path: path, source: source, version: version,
+                         active: active, removable: removable, type1: type1)
+        }
+        return [
+            FontIssue(kind: .duplicate, family: "Aeonik", copies: [
+                copy("Aeonik-Regular", "Aeonik", fonts + "Aeonik-Regular.otf", .mine, "Version 2.001", active: true),
+                copy("Aeonik-Regular", "Aeonik", fonts + "Aeonik-Regular 2.otf", .mine, "Version 1.000", removable: true),
+                copy("Aeonik-Bold", "Aeonik", fonts + "Aeonik-Bold.otf", .mine, "Version 2.001", active: true),
+                copy("Aeonik-Bold", "Aeonik", fonts + "Oud/Aeonik-Bold.otf", .mine, "Version 1.000", removable: true),
+            ]),
+            FontIssue(kind: .shadowsSystem, family: "Helvetica Neue", copies: [
+                copy("HelveticaNeue", "Helvetica Neue", "/System/Library/Fonts/HelveticaNeue.ttc", .system, "Version 17.0d1e1", active: true),
+                copy("HelveticaNeue", "Helvetica Neue", fonts + "HelveticaNeue.otf", .mine, "Version 1.000"),
+            ]),
+            FontIssue(kind: .alsoAdobe, family: "Acumin Pro", copies: [
+                copy("AcuminPro-Regular", "Acumin Pro", fonts + "AcuminPro-Regular.otf", .mine, "Version 1.011", active: true),
+                copy("AcuminPro-Regular", "Acumin Pro", NSHomeDirectory() + "/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/.27411.otf", .adobe, "Version 1.013"),
+            ]),
+            FontIssue(kind: .type1, family: "Futura Book", copies: [
+                copy("Futura-Book", "Futura Book", fonts + "FutuBoo", .mine, "", type1: true),
+            ]),
+            FontIssue(kind: .unreadable, family: "", copies: [
+                copy("Brand-Black.ttf", "", fonts + "Brand-Black.ttf", .mine, ""),
+            ]),
+        ]
     }
 
     func update(localFonts: [FontSummary]) {
@@ -39,6 +170,7 @@ final class FontCatalog: ObservableObject {
             await MainActor.run {
                 self.fonts = scanned.map(self.enriched)
                 self.loading = false
+                self.checkProblems()
                 SyncLog.write("bibliotheek ingelezen: \(scanned.count) fonts")
             }
         }

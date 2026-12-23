@@ -98,6 +98,8 @@ public struct CatalogFilter: Equatable, Sendable {
         case client(String)
         /// Leden van een Font Book-collectie (zoals Typesetter ze opslaat: "family:…", "name:…", "face:…").
         case collection(name: String, members: [String])
+        /// Het overzicht met problemen: geen lijst met fonts.
+        case problems
     }
 
     public var scope: Scope = .all
@@ -117,6 +119,7 @@ public struct CatalogFilter: Equatable, Sendable {
         case .team(let id): guard id.map(font.teamIDs.contains) ?? !font.teamIDs.isEmpty else { return false }
         case .client(let name): guard font.client == name else { return false }
         case .collection(_, let members): guard Self.isMember(font, of: members) else { return false }
+        case .problems: return false
         }
         if let kind, font.kind != kind { return false }
         let query = search.trimmingCharacters(in: .whitespaces)
@@ -266,5 +269,134 @@ public enum CharacterSections {
         let raw = scalar.properties.name ?? scalar.properties.nameAlias ?? ""
         guard let first = raw.first else { return "" }
         return String(first) + raw.dropFirst().lowercased()
+    }
+}
+
+// MARK: - Problemen
+
+/// Eén bestand waarin een font staat.
+public struct FontFileCopy: Hashable, Sendable {
+    public var postScriptName: String
+    public var displayName: String
+    public var family: String
+    public var path: String
+    public var source: FontSource
+    public var version: String
+    /// macOS gebruikt dit bestand als je het font kiest.
+    public var active: Bool
+    /// Een extra exemplaar in je Fonts-map dat zonder gevolgen weg kan (de sync gebruikt een ander).
+    public var removable: Bool
+    /// Ouderwets PostScript Type 1-font.
+    public var type1: Bool
+
+    public init(postScriptName: String, displayName: String, family: String, path: String, source: FontSource,
+                version: String = "", active: Bool = false, removable: Bool = false, type1: Bool = false) {
+        self.postScriptName = postScriptName
+        self.displayName = displayName
+        self.family = family
+        self.path = path
+        self.source = source
+        self.version = version
+        self.active = active
+        self.removable = removable
+        self.type1 = type1
+    }
+
+    public var fileName: String { (path as NSString).lastPathComponent }
+}
+
+public enum FontIssueKind: Int, CaseIterable, Sendable {
+    /// Twee bestanden van hetzelfde font in je eigen Fonts-map.
+    case duplicate
+    /// Je eigen (of een los) exemplaar van een font dat macOS zelf al heeft.
+    case shadowsSystem
+    /// Zowel via Adobe Fonts als los geïnstalleerd.
+    case alsoAdobe
+    /// Op twee plekken geïnstalleerd, bijvoorbeeld in je Fonts-map en in /Library/Fonts.
+    case installedTwice
+    /// PostScript Type 1: werkt niet meer in Adobe-apps.
+    case type1
+    /// Kapot of geen geldig font.
+    case unreadable
+}
+
+/// Eén probleem, per familie.
+public struct FontIssue: Identifiable, Equatable, Sendable {
+    public var id: String { "\(kind.rawValue)|\(family)" }
+    public var kind: FontIssueKind
+    public var family: String
+    public var copies: [FontFileCopy]
+
+    public init(kind: FontIssueKind, family: String, copies: [FontFileCopy]) {
+        self.kind = kind
+        self.family = family
+        self.copies = copies
+    }
+
+    /// Bestanden die met één klik weg kunnen.
+    public var removablePaths: [String] { copies.filter(\.removable).map(\.path) }
+    /// Aantal fonts (stijlen) waar het om gaat.
+    public var fontCount: Int { Set(copies.map(\.postScriptName)).count }
+}
+
+public enum FontIssueFinder {
+    /// - Parameters:
+    ///   - copies: alle fontbestanden die meedoen; een font dat dubbel staat komt hier meerdere keren in voor.
+    ///   - duplicateFiles: extra bestanden volgens de sync (worden `removable`).
+    ///   - fontsFolder: je Fonts-map (~/Library/Fonts).
+    ///   - unreadable: bestandsnamen in je Fonts-map die niet te lezen zijn.
+    public static func find(copies: [FontFileCopy], duplicateFiles: [DuplicateFile], fontsFolder: String,
+                            unreadable: [String] = []) -> [FontIssue] {
+        let folder = fontsFolder.hasSuffix("/") ? fontsFolder : fontsFolder + "/"
+        let removable = Set(duplicateFiles.map { folder + $0.relativePath })
+        var unique: [String: FontFileCopy] = [:]
+        for var copy in copies {
+            if removable.contains(copy.path) { copy.removable = true }
+            let id = copy.postScriptName + "|" + copy.path
+            if let existing = unique[id] { copy.active = copy.active || existing.active }
+            unique[id] = copy
+        }
+
+        var issues: [String: FontIssue] = [:]
+        func add(_ kind: FontIssueKind, _ family: String, _ copies: [FontFileCopy]) {
+            let id = "\(kind.rawValue)|\(family)"
+            issues[id, default: FontIssue(kind: kind, family: family, copies: [])].copies += copies
+        }
+
+        for (_, group) in Dictionary(grouping: unique.values, by: \.postScriptName) {
+            let family = group[0].family
+            let type1 = group.filter { $0.type1 && $0.source != .system }
+            if !type1.isEmpty { add(.type1, family, type1) }
+            guard Set(group.map(\.path)).count > 1 else { continue }
+            let sources = Set(group.map(\.source))
+            if sources == [.system] || sources == [.adobe] { continue }
+            let kind: FontIssueKind
+            if sources.contains(.system) { kind = .shadowsSystem }
+            else if sources.contains(.adobe) { kind = .alsoAdobe }
+            else if sources == [.mine] { kind = .duplicate }
+            else { kind = .installedTwice }
+            add(kind, family, group)
+        }
+        if !unreadable.isEmpty {
+            add(.unreadable, "", unreadable.sorted().map {
+                FontFileCopy(postScriptName: $0, displayName: $0, family: "", path: folder + $0, source: .mine)
+            })
+        }
+
+        return issues.values.map { issue in
+            var issue = issue
+            issue.copies.sort { a, b in
+                if a.postScriptName != b.postScriptName {
+                    return a.postScriptName.localizedStandardCompare(b.postScriptName) == .orderedAscending
+                }
+                if a.active != b.active { return a.active }
+                return a.path < b.path
+            }
+            return issue
+        }
+        .sorted { a, b in
+            a.kind != b.kind ? a.kind.rawValue < b.kind.rawValue
+                : a.family.localizedStandardCompare(b.family) == .orderedAscending
+        }
     }
 }

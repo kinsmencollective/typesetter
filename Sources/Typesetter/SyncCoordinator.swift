@@ -30,6 +30,7 @@ actor SyncWorker {
     func makePrimary() throws { try engine.makePrimary() }
     func useMergeMode() throws { try engine.useMergeMode() }
     func removeLocalOnlyFonts(_ keys: [String]) throws -> [String] { try engine.removeLocalOnlyFonts(keys) }
+    func removeDuplicateFiles(_ paths: [String]) throws -> [String] { try engine.removeDuplicateFiles(paths) }
 }
 
 /// Bepaalt wanneer er gesynct wordt en houdt bij wat de app laat zien.
@@ -556,6 +557,28 @@ final class SyncCoordinator: ObservableObject {
             } catch {
                 message = L10n.describe(error)
             }
+        }
+    }
+
+    /// Ruimt extra exemplaren van fonts in je Fonts-map op (naar de Prullenmand), na een vraag.
+    /// - Parameter relativePaths: paden relatief aan de Fonts-map.
+    /// - Returns: een melding voor in het bibliotheekvenster, of `nil` als er niets gebeurd is.
+    func removeDuplicateFiles(_ relativePaths: [String]) async -> String? {
+        guard !relativePaths.isEmpty else { return nil }
+        let count = relativePaths.count
+        let files = count == 1 ? L10n.t("1 extra bestand", "1 extra file") : L10n.t("\(count) extra bestanden", "\(count) extra files")
+        guard confirm(L10n.t("\(files) opruimen?", "Clean up \(files)?"),
+                      L10n.t("Ze gaan naar de Prullenmand. Het exemplaar met de hoogste versie blijft staan en de sync gebruikt alleen dat, dus je andere Mac merkt hier niets van.",
+                             "They go to the Trash. The copy with the highest version stays, and sync only uses that one, so your other Mac won't notice."),
+                      button: L10n.t("Opruimen", "Clean up")) else { return nil }
+        guard let worker else { return L10n.t("Typesetter is nog niet klaar met opstarten.", "Typesetter hasn't finished starting.") }
+        do {
+            let removed = try await worker.removeDuplicateFiles(relativePaths)
+            syncNow()
+            return removed.count == 1 ? L10n.t("1 bestand opgeruimd.", "Cleaned up 1 file.")
+                : L10n.t("\(removed.count) bestanden opgeruimd.", "Cleaned up \(removed.count) files.")
+        } catch {
+            return L10n.describe(error)
         }
     }
 

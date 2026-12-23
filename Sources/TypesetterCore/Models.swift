@@ -373,6 +373,8 @@ public struct SyncReport: Equatable, Sendable {
     public var problems: [SyncProblem] = []
 
     public var localFonts: [FontSummary] = []
+    /// Extra bestanden van hetzelfde font in je Fonts-map (een lagere versie of een ouder exemplaar).
+    public var duplicateFiles: [DuplicateFile] = []
     public var trash: [TrashEntry] = []
     /// Aantal fonts in de bibliotheek.
     public var libraryCount = 0
@@ -398,4 +400,23 @@ public struct SyncReport: Equatable, Sendable {
     public var isFollower: Bool { mode?.kind == .primary && !isPrimary }
 
     public init() {}
+}
+
+/// Een extra bestand van een font dat ook al in een ander bestand in je Fonts-map staat.
+/// De sync gebruikt het andere bestand (`keptPath`); dit kan zonder gevolgen weg.
+public struct DuplicateFile: Equatable, Hashable, Sendable {
+    public var key: String
+    /// Pad relatief aan de Fonts-map.
+    public var relativePath: String
+    public var versionString: String
+    public var keptPath: String
+    public var keptVersionString: String
+
+    public init(key: String, relativePath: String, versionString: String, keptPath: String, keptVersionString: String) {
+        self.key = key
+        self.relativePath = relativePath
+        self.versionString = versionString
+        self.keptPath = keptPath
+        self.keptVersionString = keptVersionString
+    }
 }
