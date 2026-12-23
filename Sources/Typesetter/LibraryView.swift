@@ -54,7 +54,7 @@ struct LibraryView: View {
         let families = filter.apply(catalog.fonts)
         HStack(spacing: 0) {
             LibrarySidebar(filter: $filter)
-                .frame(width: 220)
+                .frame(width: 200)
             Rectangle().fill(KColor.line).frame(width: 1)
             VStack(alignment: .leading, spacing: 12) {
                 toolbar
@@ -64,7 +64,8 @@ struct LibraryView: View {
                 list(families)
             }
             .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .layoutPriority(1)
             Rectangle().fill(KColor.line).frame(width: 1)
             Group {
                 if let selected {
@@ -77,8 +78,9 @@ struct LibraryView: View {
                         .padding(24)
                 }
             }
-            .frame(width: 340)
+            .frame(width: 300)
             .frame(maxHeight: .infinity, alignment: .top)
+            .clipped()
         }
         .background(KColor.page)
         .tint(KColor.ink)
@@ -103,16 +105,17 @@ struct LibraryView: View {
                 .frame(height: 40)
                 .background(Capsule().fill(KColor.card))
                 .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
+                HStack(spacing: 6) {
+                    Image(systemName: "textformat.size.smaller").foregroundStyle(KColor.inkMuted)
+                    Slider(value: $size, in: 12...96)
+                        .frame(width: 90)
+                        .controlSize(.small)
+                    Text("\(Int(size)) pt").kText(.caption, KColor.inkMuted).frame(width: 38, alignment: .trailing)
+                }
+                .fixedSize()
             }
-            HStack(spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
                 KindChips(kind: $filter.kind)
-                Spacer(minLength: 8)
-                Image(systemName: "textformat.size.smaller").foregroundStyle(KColor.inkMuted)
-                Slider(value: $size, in: 12...96)
-                    .frame(width: 140)
-                    .controlSize(.small)
-                Image(systemName: "textformat.size.larger").foregroundStyle(KColor.inkMuted)
-                Text("\(Int(size)) pt").kText(.caption, KColor.inkMuted).frame(width: 40, alignment: .trailing)
             }
         }
     }
@@ -283,6 +286,7 @@ struct KindChips: View {
                 Button { kind = value } label: {
                     Text(title)
                         .font(KFont.body(12, weight: 500))
+                        .fixedSize()
                         .foregroundStyle(isOn ? KColor.page : KColor.ink)
                         .padding(.horizontal, 12)
                         .frame(height: 28)
