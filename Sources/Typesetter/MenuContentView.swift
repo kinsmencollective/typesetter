@@ -182,7 +182,17 @@ struct FontsTab: View {
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             }
 
-            if groups.isEmpty {
+            if groups.isEmpty, coordinator.report == nil, coordinator.preview == nil {
+                // De eerste ronde na het opstarten loopt nog.
+                VStack(spacing: 8) {
+                    ProgressView()
+                    Text(L10n.t("Typesetter vergelijkt je fonts met je andere Macs…", "Typesetter is comparing your fonts with your other Macs…"))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if groups.isEmpty {
                 ContentUnavailableView(search.isEmpty ? L10n.t("Nog geen fonts", "No fonts yet") : L10n.t("Niets gevonden", "Nothing found"),
                                        systemImage: "textformat",
                                        description: Text(search.isEmpty
@@ -511,6 +521,10 @@ struct SettingsTab: View {
             }
             LabeledContent(L10n.t("Bibliotheek", "Library")) {
                 Button(L10n.t("Toon in Finder", "Show in Finder")) { coordinator.revealLibrary() }
+                    .controlSize(.small)
+            }
+            LabeledContent(L10n.t("Logboek", "Log")) {
+                Button(L10n.t("Toon in Finder", "Show in Finder")) { coordinator.revealLog() }
                     .controlSize(.small)
             }
 

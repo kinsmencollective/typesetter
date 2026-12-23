@@ -169,4 +169,9 @@ PY
 wait_for "manifest van Mac B zegt: collectie verwijderd" collection_deleted "$B_ID"
 stop_app
 
+echo "== Logboek"
+grep -q "ronde klaar" "$HOME/Library/Logs/Typesetter.log" && echo "✓ logboek bevat afgeronde rondes"
+cp "$HOME/Library/Logs/Typesetter.log" "$LOGS/Typesetter-app.log" || true
+tail -15 "$HOME/Library/Logs/Typesetter.log"
+
 echo "== Klaar: alle stappen geslaagd"

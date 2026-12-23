@@ -67,6 +67,8 @@ public final class SyncEngine {
     private let moveToTrash: @Sendable (URL) throws -> Void
     private let requestDownload: @Sendable (URL) -> Void
     private let collectionStore: FontCollectionStore?
+    /// Logboek: wat de sync doet, om problemen te kunnen terugzien.
+    public var log: (String) -> Void = { _ in }
     private let fm = FileManager.default
 
     /// - Parameters:
@@ -400,10 +402,14 @@ public final class SyncEngine {
         var report = SyncReport()
         report.isFirstSync = !state.completedFirstSync
         report.dryRun = dryRun
+        let started = Date()
+        func elapsed() -> String { String(format: "%.1fs", Date().timeIntervalSince(started)) }
+        log("ronde begint\(dryRun ? " (proef)" : "")")
 
         let scan = scanner.scan(config.fontsDirectory)
         let local = scan.fonts
         report.problems += scan.problems
+        log("Fonts-map gelezen: \(local.count) fonts, \(scan.problems.count) problemen (\(elapsed()))")
 
         var records = state.records
         var trash = state.trash
@@ -419,6 +425,7 @@ public final class SyncEngine {
         // Die zijn niet persoonlijk, ook niet als het team even onbereikbaar is of het font weghaalt.
         // Een font dat je zelf installeert is altijd persoonlijk, ook als het team hetzelfde bestand heeft.
         let teams = state.teams.map(snapshot(of:))
+        if !teams.isEmpty { log("teams gelezen: \(teams.map { "\($0.membership.name)\($0.available ? "" : " (onbereikbaar)")" }.joined(separator: ", ")) (\(elapsed()))") }
         var teamKeys = state.teamKeys.filter { id, _ in teams.contains { $0.membership.teamID == id } }
         for team in teams where !team.available {
             report.problems.append(.teamUnavailable(name: team.membership.name))
@@ -434,6 +441,7 @@ public final class SyncEngine {
         // Wat weten je andere Macs, en in welke modus werken we?
         let read = store.readManifests()
         let others = read.manifests.filter { $0.deviceID != config.deviceID }
+        log("andere Macs: \(others.map(\.deviceName).joined(separator: ", ")); \(read.problems.count) nog niet binnen (\(elapsed()))")
         report.problems += read.problems
         let mode = ([state.mode] + others.map(\.mode)).compactMap { $0 }.max { $0.changedAt < $1.changedAt }
         let primaryID = mode?.kind == .primary ? mode?.primaryDeviceID : nil
@@ -573,6 +581,7 @@ public final class SyncEngine {
             guard source.status(ofStored: best.record.storedName) == .available else {
                 source.requestDownload(ofStored: best.record.storedName)
                 report.waiting.append(best.record.displayName)
+                log("wacht op iCloud: \(best.record.storedName)")
                 continue
             }
             if font != nil { report.replaced.append(best.record.displayName) } else { report.installed.append(best.record.displayName) }
@@ -591,6 +600,7 @@ public final class SyncEngine {
                     if let own = records[key], own.present { addTrash(own, .replaced) }
                 }
                 let path = try install(data, fileName: best.record.fileName)
+                log("geïnstalleerd: \(best.record.fileName) (\(elapsed()))")
                 installedThisRound.insert(key)
                 forgetTeamInstall(key)
                 if case .team(let i) = best.source {
@@ -605,6 +615,7 @@ public final class SyncEngine {
 
         // 3. Font Book-collecties: dezelfde regels, maar de laatste wijziging wint.
         var collections = isFollower && !personalFrozen ? [:] : state.collections
+        log("fonts klaar: \(report.installed.count) erbij, \(report.replaced.count) bijgewerkt, \(report.removed.count) weg, \(report.waiting.count) wachten (\(elapsed()))")
         if let collectionStore, !personalFrozen, let localCollections = collectionStore.readCollections() {
             func latest(_ name: String, in manifests: [DeviceManifest]) -> CollectionRecord? {
                 manifests.compactMap { $0.collections?[name] }.max(by: Self.collectionOrder)
@@ -707,6 +718,7 @@ public final class SyncEngine {
         }
         report.trash = listing.sorted { $0.removedAt > $1.removedAt }
 
+        log("collecties: \(report.collectionCount), \(report.collectionsChanged.count) gewijzigd (\(elapsed()))")
         if dryRun { return report }
 
         // 5. Opslaan en publiceren.
@@ -731,6 +743,7 @@ public final class SyncEngine {
             cleanUp(team.store, manifests: team.manifests, now: now, cutoff: cutoff)
         }
 
+        log("ronde klaar (\(elapsed()))")
         return report
     }
 

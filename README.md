@@ -158,6 +158,13 @@ scripts/build-app.sh      bouwt en ondertekent Typesetter.app
 
 ## Problemen oplossen
 
+Typesetter houdt een logboek bij in `~/Library/Logs/Typesetter.log` (**Instellingen → Logboek → Toon in Finder**).
+Daarin staat per ronde wat er gebeurde en hoe lang elke stap duurde.
+
+Blijft Typesetter lang op "Bezig met syncen" staan, dan wacht hij meestal op iCloud: fonts die je andere Mac net heeft
+toegevoegd, moeten eerst helemaal geüpload en hier gedownload zijn. Sinds 0.3.1 slaat Typesetter zulke bestanden
+over en probeert hij het de volgende ronde opnieuw, in plaats van erop te wachten.
+
 - **"iCloud Drive staat niet aan op deze Mac"**: zet iCloud Drive aan in Systeeminstellingen → [je naam] → iCloud, en klik in Typesetter op *Opnieuw proberen*.
 - **Een font blijft "onderweg"**: iCloud heeft het bestand nog niet op deze Mac gezet. Dat lost zich vanzelf op.
 - **Alles opnieuw beginnen op één Mac**: stop Typesetter en verwijder `~/Library/Application Support/Typesetter`. Bij de volgende start krijg je weer het overzicht van de eerste sync. Je fonts blijven staan.

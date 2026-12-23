@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import Darwin
+#endif
 
 /// De gedeelde bibliotheek in iCloud Drive:
 ///
@@ -50,8 +53,27 @@ public final class LibraryStore {
 
     private func placeholderURL(_ name: String) -> URL { fontsDirectory.appendingPathComponent(".\(name).icloud") }
 
+    /// Of de inhoud van een bestand echt op deze Mac staat.
+    ///
+    /// Sinds macOS 14 zijn nog niet gedownloade iCloud-bestanden "dataless": ze bestaan wel, maar
+    /// lezen blokkeert tot iCloud de inhoud heeft opgehaald. Staat die inhoud nog niet in iCloud
+    /// (de andere Mac is nog aan het uploaden of staat uit), dan blijft het lezen hangen.
+    /// Zulke bestanden lezen we dus niet; we vragen iCloud ze op te halen en kijken de volgende ronde weer.
+    public static func isLocal(_ url: URL) -> Bool {
+        #if os(macOS)
+        var info = stat()
+        if lstat(url.path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) != 0 { return false }
+        if let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+           values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus == .notDownloaded {
+            return false
+        }
+        #endif
+        return true
+    }
+
     public func status(ofStored name: String) -> FileStatus {
-        if fm.fileExists(atPath: storedURL(name).path) { return .available }
+        let url = storedURL(name)
+        if fm.fileExists(atPath: url.path) { return Self.isLocal(url) ? .available : .notDownloaded }
         if fm.fileExists(atPath: placeholderURL(name).path) { return .notDownloaded }
         return .missing
     }
@@ -104,6 +126,10 @@ public final class LibraryStore {
 
     /// `team.json`, als deze map een teambibliotheek is.
     public func readDescriptor() -> TeamDescriptor? {
+        if fm.fileExists(atPath: descriptorURL.path), !Self.isLocal(descriptorURL) {
+            requestDownload(descriptorURL)
+            return nil
+        }
         guard let data = try? Data(contentsOf: descriptorURL) else {
             if fm.fileExists(atPath: root.appendingPathComponent(".\(TeamDescriptor.fileName).icloud").path) {
                 requestDownload(descriptorURL)
@@ -169,6 +195,11 @@ public final class LibraryStore {
                 continue
             }
             guard url.pathExtension == "json", !name.hasPrefix(".") else { continue }
+            guard Self.isLocal(url) else {
+                requestDownload(url)
+                problems.append(.unreadableDevice(fileName: name))
+                continue
+            }
             guard let data = try? Data(contentsOf: url),
                   let manifest = try? JSONDecoder().decode(DeviceManifest.self, from: data) else {
                 problems.append(.unreadableDevice(fileName: name))
@@ -190,7 +221,7 @@ public final class LibraryStore {
     @discardableResult
     public func write(_ manifest: DeviceManifest) throws -> Bool {
         let url = manifestURL(manifest.deviceID)
-        if let data = try? Data(contentsOf: url),
+        if Self.isLocal(url), let data = try? Data(contentsOf: url),
            let existing = try? JSONDecoder().decode(DeviceManifest.self, from: data),
            existing.hasSameContent(as: manifest) {
             return false

@@ -134,6 +134,9 @@ final class SyncCoordinator: ObservableObject {
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
             },
             collections: FontBookCollections())
+        engine.log = { SyncLog.write($0) }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        SyncLog.write("Typesetter \(version) start op \(deviceName)")
         let worker = SyncWorker(engine: engine)
         self.worker = worker
 
@@ -247,6 +250,7 @@ final class SyncCoordinator: ObservableObject {
                 Notifier.post(title: "Typesetter", body: names.isEmpty ? summary : "\(summary): \(names)")
             }
             // Bestandsfouten altijd melden, maar dezelfde niet elke ronde opnieuw.
+            for problem in r.problems { SyncLog.write("aandachtspunt: \(L10n.describe(problem))") }
             let fileErrors = r.problems.filter { if case .fileError = $0 { return true } else { return false } }
             if let first = fileErrors.first {
                 alertOnce(L10n.describe(first))
@@ -255,6 +259,7 @@ final class SyncCoordinator: ObservableObject {
             }
         case .failure(let error):
             let text = L10n.describe(error)
+            SyncLog.write("fout: \(error)")
             phase = .failed(text)
             alertOnce(text)
         }
@@ -589,6 +594,14 @@ final class SyncCoordinator: ObservableObject {
             } catch {
                 message = L10n.describe(error)
             }
+        }
+    }
+
+    func revealLog() {
+        if FileManager.default.fileExists(atPath: Paths.logFile.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([Paths.logFile])
+        } else {
+            message = L10n.t("Er is nog geen logboek.", "There's no log yet.")
         }
     }
 

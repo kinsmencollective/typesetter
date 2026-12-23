@@ -24,6 +24,42 @@ enum Paths {
     }
 
     static var stateFile: URL { support.appendingPathComponent("state.json") }
+
+    /// Logboek: `~/Library/Logs/Typesetter.log`.
+    static var logFile: URL { home.appendingPathComponent("Library/Logs/Typesetter.log") }
+}
+
+/// Schrijft regels met tijd naar het logboek. Wordt het groter dan 1 MB, dan begint het opnieuw
+/// (de vorige versie blijft bewaard als Typesetter.old.log).
+enum SyncLog {
+    private static let queue = DispatchQueue(label: "nl.kinsmen.typesetter.log")
+    private static let formatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        f.timeZone = .current
+        return f
+    }()
+
+    static func write(_ text: String) {
+        let line = "\(formatter.string(from: Date()))  \(text)\n"
+        queue.async {
+            let url = Paths.logFile
+            let fm = FileManager.default
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 1_000_000 {
+                let old = url.deletingPathExtension().appendingPathExtension("old.log")
+                try? fm.removeItem(at: old)
+                try? fm.moveItem(at: url, to: old)
+            }
+            guard let handle = try? FileHandle(forWritingTo: url) else {
+                try? Data(line.utf8).write(to: url)
+                return
+            }
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(line.utf8))
+        }
+    }
 }
 
 /// Vaste ID van deze Mac, bewaard naast de lokale toestand.
