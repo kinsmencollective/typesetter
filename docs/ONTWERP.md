@@ -98,6 +98,9 @@ web-apps; `Sources/Typesetter/Theme.swift` is de vertaling naar SwiftUI:
   veranderen alleen de kleur (`docs/knoppen.md`).
 - **Schakelaars en tabbladen:** aan/gekozen is inkt; de tabbladen zijn een segmentgroep met een schuivende pil.
 
+- **App-icoon:** "Aa." in beige op inkt, met een lime punt. `Resources/AppIcon.png` (1024 px) is het origineel;
+  `Resources/AppIcon.svg` is de bron (tekst in Space Grotesk Bold). `scripts/build-app.sh` maakt er `AppIcon.icns` van.
+
 Systeemdialogen (bevestigen, map kiezen) en het rechtsklikmenu blijven van macOS zelf.
 
 ## Hoe de sync werkt

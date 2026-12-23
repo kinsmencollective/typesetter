@@ -1,0 +1,12 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <filter id="s" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity="0.28"/></filter>
+    <clipPath id="c"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0B0B0C" filter="url(#s)"/>
+  <g clip-path="url(#c)">
+  <text x="468" y="655" font-family="Space Grotesk" font-weight="700" font-size="400" fill="#EFEFEA" text-anchor="middle" letter-spacing="-16" >Aa</text>
+  <circle cx="770" cy="626" r="40" fill="#C6F432"/>
+</g>
+</svg>

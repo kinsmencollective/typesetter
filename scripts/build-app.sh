@@ -26,6 +26,15 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 # ze komen niet in je Fonts-map en worden dus ook niet gesynct.
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 
+# App-icoon (ontwerp "Aa.", bron: Resources/AppIcon.svg) in alle maten die macOS wil.
+ICONSET="build/AppIcon.iconset"
+rm -rf "$ICONSET" && mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+  sips -z $size $size Resources/AppIcon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) Resources/AppIcon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+
 # Geen Developer-account: "ad-hoc" ondertekenen. Werkt prima op je eigen Mac.
 codesign --force --sign - "$APP"
 echo "✓ $APP"
