@@ -163,6 +163,7 @@ struct FontsTab: View {
         guard !search.isEmpty else { return FontFamilyGroup.group(all) }
         return FontFamilyGroup.group(all.filter {
             $0.displayName.localizedCaseInsensitiveContains(search) || $0.family.localizedCaseInsensitiveContains(search)
+                || ($0.client?.localizedCaseInsensitiveContains(search) ?? false)
         })
     }
 
@@ -339,6 +340,7 @@ struct FontRow: View {
         if font.excluded { parts.append(L10n.t("niet syncen", "not synced")) }
         if font.localOnly { parts.append(L10n.t("alleen lokaal", "this Mac only")) }
         parts += font.teamIDs.map { coordinator.teamName($0) }
+        if let client = font.client { parts.append(client) }
         return parts.joined(separator: " · ")
     }
 }
@@ -433,8 +435,18 @@ struct TeamMenuItems: View {
                     coordinator.remove(keys, from: team, displayName: displayName)
                 }
             } else {
-                Button(L10n.t("Deel met \(team.name)", "Share with \(team.name)")) {
-                    coordinator.share(keys, with: team)
+                Menu(L10n.t("Deel met \(team.name)", "Share with \(team.name)")) {
+                    Button(L10n.t("Zonder klant", "No client")) { coordinator.share(keys, with: team) }
+                    let clients = coordinator.clientNames(in: team)
+                    if !clients.isEmpty {
+                        Section(L10n.t("Bij klant", "Under client")) {
+                            ForEach(clients, id: \.self) { client in
+                                Button(client) { coordinator.share(keys, with: team, client: client) }
+                            }
+                        }
+                    }
+                    Divider()
+                    Button(L10n.t("Nieuwe klant…", "New client…")) { coordinator.shareWithNewClient(keys, with: team) }
                 }
             }
         }

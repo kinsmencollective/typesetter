@@ -78,7 +78,20 @@ Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, k
 
 **Meer teams:** kies onder **Team** in het menu (•••) **Nog een team toevoegen…**. Met de knoppen bovenin wissel je tussen je teams.
 
-**Fonts delen:** sleep fontbestanden of mappen in het vak onder **Team**, of klik onder **Fonts** met rechts op een font of familie en kies **Deel met …**.
+**Fonts delen:** sleep fontbestanden of mappen in het vak onder **Team**, of gebruik onder **Fonts** het knopje met de
+twee poppetjes bij een font of familie en kies **Deel met …**.
+
+**Klantmappen:** zet de fonts van een klant bij elkaar in een map.
+
+- Maak een klant via **Team → ··· → Nieuwe klant…**, of kies bij het delen onder **Fonts** **Deel met … → Nieuwe klant…**.
+- Sleep fonts of mappen op een klantmap om ze met het team te delen bij die klant.
+- Met het mapje in een fontregel zet je een font of familie bij een (andere) klant, of haal je hem uit de klantmap.
+- Zoek op klantnaam: je ziet dan alle fonts van die klant. Onder **Fonts** kun je ook op klantnaam zoeken.
+- Per klant kun je in één keer exporteren, syncen aan of uit zetten (alleen op jouw Mac), hernoemen, of de klant uit het
+  team halen.
+- Klantmappen bestaan alleen in Typesetter: in de iCloud-map staan de fonts gewoon in `Fonts/`. Een nieuwe klant
+  zonder fonts zie je alleen op je eigen Mac, tot je er fonts in zet.
+- Iedereen in het team heeft Typesetter 0.5 of nieuwer nodig om de klantmappen te zien.
 
 **Regels:**
 
@@ -86,6 +99,7 @@ Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, k
 | --- | --- |
 | Font gedeeld met het team | Komt bij alle teamleden; in Font Book in de collectie "Team – <naam>" |
 | Teammap hernoemd | Typesetter vindt hem vanzelf terug als hij op dezelfde plek staat; anders: **Team → ··· → Kies map opnieuw…** |
+| Font bij een klant gezet | Bij iedereen in het team staat het font in die klantmap; de laatste wijziging telt. Een nieuwe versie van het font blijft bij dezelfde klant |
 | Font uit het team gehaald | Verdwijnt bij alle teamleden, behalve bij wie het zelf geïnstalleerd heeft. Het font staat 30 dagen in de prullenbak |
 | Teamfont verwijderd in Font Book | Komt terug. Wil je hem op jouw Mac niet, zet dan **Niet syncen** aan |
 | Teamfont op je eigen Macs | Teamfonts gaan niet naar je persoonlijke bibliotheek; elke Mac kiest zelf of hij lid is |

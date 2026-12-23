@@ -18,10 +18,11 @@ actor SyncWorker {
     func joinTeam(folder: URL, name: String?) throws -> TeamMembership { try engine.joinTeam(folder: folder, createWithName: name) }
     func leaveTeam(_ id: String) throws -> [String] { try engine.leaveTeam(id) }
     func relocateTeam(_ id: String, to folder: URL) throws -> TeamMembership { try engine.relocateTeam(id, to: folder) }
-    func share(_ keys: [String], teamID: String) throws { try engine.share(keys, withTeam: teamID) }
-    func shareFiles(_ urls: [URL], teamID: String) throws -> (shared: [String], skipped: [String]) {
-        try engine.shareFiles(urls, withTeam: teamID)
+    func share(_ keys: [String], teamID: String, client: String?) throws { try engine.share(keys, withTeam: teamID, client: client) }
+    func shareFiles(_ urls: [URL], teamID: String, client: String?) throws -> (shared: [String], skipped: [String]) {
+        try engine.shareFiles(urls, withTeam: teamID, client: client)
     }
+    func setClient(_ client: String?, keys: [String], teamID: String) throws { try engine.setClient(client, for: keys, inTeam: teamID) }
     func remove(_ keys: [String], teamID: String) throws { try engine.remove(keys, fromTeam: teamID) }
 
     func export(_ keys: [String], to folder: URL) throws -> ExportResult { try engine.export(keys, to: folder) }
@@ -562,6 +563,8 @@ final class SyncCoordinator: ObservableObject {
 
     /// Families die in de lijst open staan als die verschijnt.
     private(set) var initiallyExpandedFamilies: Set<String> = []
+    /// Klantmappen die open staan als het Team-tabblad verschijnt (alleen voor schermafbeeldingen).
+    private(set) var initiallyOpenClients: Set<String> = []
 
     /// Tabblad dat bij het openen gekozen is (alleen voor schermafbeeldingen).
     private(set) var initialTab: String?
@@ -573,8 +576,11 @@ final class SyncCoordinator: ObservableObject {
                         teamIDs: team ? ["demo"] : [], inPersonal: !team)
         }
         var r = SyncReport()
-        let teamFonts = ["Regular", "Italic", "Medium", "Bold", "Black"].map { font("Aeonik", $0, team: true) }
-            + ["Regular", "Bold"].map { font("Brand Sans", $0, team: true) }
+        func client(_ name: String, _ fonts: [FontSummary]) -> [FontSummary] {
+            fonts.map { var f = $0; f.client = name; return f }
+        }
+        let teamFonts = client("Bakkerij Jansen", ["Regular", "Italic", "Medium", "Bold", "Black"].map { font("Aeonik", $0, team: true) })
+            + client("Acme", ["Regular", "Bold"].map { font("Brand Sans", $0, team: true) })
             + [font("Brand Display", "Black", team: true)]
         r.teams = [TeamSummary(teamID: "demo", name: "Studio", path: "/tmp", available: true, canWrite: true,
                                fonts: teamFonts, memberNames: ["Mac mini", "MacBook", "Studio iMac"]),
@@ -607,6 +613,7 @@ final class SyncCoordinator: ObservableObject {
         lastSync = Date().addingTimeInterval(-60)
         phase = .idle
         initiallyExpandedFamilies = ["Aeonik"]
+        initiallyOpenClients = ["Bakkerij Jansen"]
     }
 
     func restore(_ entry: TrashEntry) {
@@ -694,6 +701,88 @@ final class SyncCoordinator: ObservableObject {
         }
     }
 
+    // MARK: Klanten in een team
+
+    /// Klanten die je net hebt aangemaakt en waar nog geen fonts in zitten (alleen op deze Mac, tot er iets in staat).
+    @Published private var newClients: [String: [String]] = [:]
+
+    /// Alle klanten in een team, op naam.
+    func clientNames(in team: TeamSummary) -> [String] {
+        Array(Set(team.fonts.compactMap(\.client) + (newClients[team.teamID] ?? [])))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// Lege klantmappen (nog zonder fonts).
+    func emptyClients(in team: TeamSummary) -> [String] {
+        let used = Set(team.fonts.compactMap(\.client))
+        return (newClients[team.teamID] ?? []).filter { !used.contains($0) }
+    }
+
+    /// Nieuwe klant. Met fonts: die gaan er meteen in; zonder: een lege map om fonts op te slepen.
+    func newClient(in team: TeamSummary, keys: [String] = []) {
+        guard let name = askText(title: L10n.t("Nieuwe klant", "New client"),
+                                 info: L10n.t("Hoe heet de klant?", "What's the client called?"),
+                                 default: "", button: L10n.t("Maak klant", "Create client")) else { return }
+        if keys.isEmpty {
+            if !clientNames(in: team).contains(name) { newClients[team.teamID, default: []].append(name) }
+            message = L10n.t("Sleep fonts op de map \(name) om ze bij deze klant te zetten.",
+                             "Drop fonts onto the \(name) folder to add them to this client.")
+        } else {
+            setClient(name, keys: keys, in: team)
+        }
+    }
+
+    /// Nieuwe klant en meteen delen met het team (vanuit het Fonts-tabblad).
+    func shareWithNewClient(_ keys: [String], with team: TeamSummary) {
+        guard let name = askText(title: L10n.t("Nieuwe klant", "New client"),
+                                 info: L10n.t("Hoe heet de klant?", "What's the client called?"),
+                                 default: "", button: L10n.t("Deel", "Share")) else { return }
+        share(keys, with: team, client: name)
+    }
+
+    func setClient(_ client: String?, keys: [String], in team: TeamSummary) {
+        guard let worker, !keys.isEmpty else { return }
+        Task {
+            do {
+                try await worker.setClient(client, keys: keys, teamID: team.teamID)
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    func renameClient(_ old: String, keys: [String], in team: TeamSummary) {
+        guard let name = askText(title: L10n.t("Klant hernoemen", "Rename client"),
+                                 info: L10n.t("Nieuwe naam voor \(old):", "New name for \(old):"),
+                                 default: old, button: L10n.t("Hernoem", "Rename")), name != old else { return }
+        if var pending = newClients[team.teamID], let i = pending.firstIndex(of: old) {
+            pending[i] = name
+            newClients[team.teamID] = pending
+        }
+        setClient(name, keys: keys, in: team)
+    }
+
+    func forgetEmptyClient(_ name: String, in team: TeamSummary) {
+        newClients[team.teamID]?.removeAll { $0 == name }
+    }
+
+    private func askText(title: String, info: String, default value: String, button: String) -> String? {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = info
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = value
+        alert.accessoryView = field
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: L10n.t("Annuleer", "Cancel"))
+        alert.window.initialFirstResponder = field
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
     private func askTeamName(default name: String) -> String? {
         let alert = NSAlert()
         alert.messageText = L10n.t("Nieuw team maken", "Create a new team")
@@ -729,11 +818,11 @@ final class SyncCoordinator: ObservableObject {
         }
     }
 
-    func share(_ keys: [String], with team: TeamSummary) {
+    func share(_ keys: [String], with team: TeamSummary, client: String? = nil) {
         guard let worker, !keys.isEmpty else { return }
         Task {
             do {
-                try await worker.share(keys, teamID: team.teamID)
+                try await worker.share(keys, teamID: team.teamID, client: client)
                 syncNow(manual: true)
             } catch {
                 message = L10n.describe(error)
@@ -741,13 +830,16 @@ final class SyncCoordinator: ObservableObject {
         }
     }
 
-    func shareFiles(_ urls: [URL], with team: TeamSummary) {
+    func shareFiles(_ urls: [URL], with team: TeamSummary, client: String? = nil) {
         guard let worker, !urls.isEmpty else { return }
         Task {
             do {
-                let result = try await worker.shareFiles(urls, teamID: team.teamID)
-                var text = L10n.t("\(L10n.fonts(result.shared.count)) gedeeld met \(team.name).",
-                                  "Shared \(L10n.fonts(result.shared.count)) with \(team.name).")
+                let result = try await worker.shareFiles(urls, teamID: team.teamID, client: client)
+                var text = client.map { client in
+                    L10n.t("\(L10n.fonts(result.shared.count)) gedeeld met \(team.name), bij \(client).",
+                           "Shared \(L10n.fonts(result.shared.count)) with \(team.name), under \(client).")
+                } ?? L10n.t("\(L10n.fonts(result.shared.count)) gedeeld met \(team.name).",
+                            "Shared \(L10n.fonts(result.shared.count)) with \(team.name).")
                 if !result.skipped.isEmpty {
                     text += L10n.t(" Overgeslagen (geen TTF/OTF): \(L10n.names(result.skipped)).",
                                    " Skipped (not TTF/OTF): \(L10n.names(result.skipped)).")

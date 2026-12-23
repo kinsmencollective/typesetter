@@ -84,6 +84,18 @@ Elk manifest heeft er twee optionele velden bij, zodat oudere versies ze gewoon 
 Een volgende Mac neemt in zijn eigen manifest alleen de fonts en collecties van de hoofd-Mac over. Gaat hij terug naar samenvoegen,
 dan ziet hij zijn "alleen lokaal"-fonts als nieuw en deelt hij ze alsnog.
 
+## Versie 0.5: klantmappen in een team
+
+- **Eén team, klant als label.** Een klant is het veld `client` op een record in het teammanifest, geen echte map op
+  schijf. Zo blijft de opslag (`Fonts/<hash>-<naam>`) gelijk en reist de klant mee met de gewone sync-regels.
+- **Klant wijzigen** schrijft een kopie van de winnende record met een nieuwe `changedAt`; gelijke versie, dus de
+  laatste wijziging wint. Er wordt niets opnieuw geïnstalleerd, want de hash is gelijk.
+- **Delen zonder klant** (bijv. een nieuwe versie) neemt de klant over van wat het team al had.
+- **Lege klant** bestaat alleen in de app (in het geheugen) tot er fonts in staan.
+- **Syncen aan/uit per klant** zet `Niet syncen` voor al zijn fonts, alleen op deze Mac.
+- **Teammap hernoemd:** staat er naast de oude plek een map met `team.json` van hetzelfde team, dan wordt die vanzelf
+  gebruikt. Anders: **Kies map opnieuw…** (`relocateTeam`), dat een map van een ander team weigert.
+
 ## Vormgeving
 
 De app volgt het Kinsmen-designsysteem (`kinsmencollective/kinsmen-ui`, thema "Signal"). Dat pakket is voor

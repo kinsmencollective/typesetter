@@ -80,18 +80,30 @@ struct TeamDetail: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let team: TeamSummary
     @State private var search = ""
+    /// Opengeklapte families, per klant: "klant\tfamilie".
     @State private var expanded: Set<String> = []
+    @State private var openClients: Set<String> = []
     @State private var dropTargeted = false
 
-    private var groups: [FontFamilyGroup] {
-        guard !search.isEmpty else { return FontFamilyGroup.group(team.fonts) }
-        return FontFamilyGroup.group(team.fonts.filter {
-            $0.displayName.localizedCaseInsensitiveContains(search) || $0.family.localizedCaseInsensitiveContains(search)
-        })
+    /// Klantmappen, inclusief nieuwe lege klanten; gefilterd op de zoekterm.
+    private var clientGroups: [ClientGroup] {
+        var groups = ClientGroup.group(team.fonts)
+        let empty = coordinator.emptyClients(in: team).map { ClientGroup(name: $0, fonts: []) }
+        if !empty.isEmpty {
+            let loose = groups.filter { $0.name == nil }
+            groups = (groups.filter { $0.name != nil } + empty)
+                .sorted { ($0.name ?? "").localizedStandardCompare($1.name ?? "") == .orderedAscending } + loose
+        }
+        return ClientGroup.filter(groups, search: search)
+    }
+
+    /// Het team werkt met klanten zodra er één bestaat.
+    private var usesClients: Bool {
+        team.fonts.contains { $0.client != nil } || !coordinator.emptyClients(in: team).isEmpty
     }
 
     var body: some View {
-        let groups = self.groups
+        let groups = clientGroups
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -102,6 +114,10 @@ struct TeamDetail: View {
                 }
                 Spacer()
                 Menu {
+                    if team.available && team.canWrite {
+                        Button(L10n.t("Nieuwe klant…", "New client…")) { coordinator.newClient(in: team) }
+                        Divider()
+                    }
                     Button(L10n.t("Toon map in Finder", "Show folder in Finder")) { coordinator.revealTeam(team) }
                         .disabled(!team.available)
                     Button(L10n.t("Kies map opnieuw…", "Choose folder again…")) { coordinator.relocateTeam(team) }
@@ -134,33 +150,42 @@ struct TeamDetail: View {
                 dropZone
             }
 
-            if team.fonts.count > 8 {
-                KSearchField(placeholder: L10n.t("Zoeken in team", "Search team"), text: $search)
+            if team.fonts.count > 8 || usesClients {
+                KSearchField(placeholder: usesClients ? L10n.t("Zoek op klant of font", "Search client or font")
+                                                      : L10n.t("Zoeken in team", "Search team"),
+                             text: $search)
             }
 
-            if groups.isEmpty {
+            if team.fonts.isEmpty && !usesClients {
                 KEmptyState(systemImage: "person.2",
                             title: L10n.t("Nog geen teamfonts", "No team fonts yet"),
                             text: team.canWrite
-                                ? L10n.t("Sleep fonts hierboven in het vak, of klik onder Fonts met rechts op een font.",
-                                         "Drag fonts into the box above, or right-click a font under Fonts.")
+                                ? L10n.t("Sleep fonts hierboven in het vak, of deel ze onder Fonts met het team-knopje.",
+                                         "Drag fonts into the box above, or share them under Fonts with the team button.")
                                 : L10n.t("Zodra iemand iets deelt, verschijnt het hier.",
                                          "Once someone shares something, it shows up here."))
+            } else if groups.isEmpty {
+                KEmptyState(systemImage: "magnifyingglass", title: L10n.t("Niets gevonden", "Nothing found"), text: "")
             } else {
                 KCard(padding: 4) {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(groups) { group in
-                                if group.fonts.count == 1, let only = group.fonts.first {
-                                    TeamFontRow(font: only, team: team, title: only.displayName)
-                                } else {
-                                    TeamFamilyRow(group: group, team: team, isExpanded: isExpanded(group.name))
-                                    if isExpanded(group.name).wrappedValue {
-                                        ForEach(group.fonts) { font in
-                                            TeamFontRow(font: font, team: team, title: font.displayName, inFamily: true)
+                            if usesClients {
+                                ForEach(groups) { group in
+                                    ClientRow(group: group, team: team, isExpanded: clientOpen(group.id))
+                                    if clientOpen(group.id).wrappedValue {
+                                        if group.fonts.isEmpty {
+                                            Text(L10n.t("Nog leeg: sleep fonts op deze map, of zet ze erbij met het mapje in een fontregel.",
+                                                        "Empty: drop fonts onto this folder, or add them with the folder button in a font row."))
+                                                .kText(.caption, KColor.inkMuted)
+                                                .padding(.leading, 48)
+                                                .padding(.vertical, 6)
                                         }
+                                        familyRows(group.fonts, client: group.name, indent: 18)
                                     }
                                 }
+                            } else {
+                                familyRows(groups.flatMap(\.fonts), client: nil, indent: 0)
                             }
                         }
                     }
@@ -168,18 +193,49 @@ struct TeamDetail: View {
                 .frame(maxHeight: .infinity)
             }
         }
-        .onAppear { expanded = coordinator.initiallyExpandedFamilies }
+        .onAppear {
+            expanded = Set(coordinator.initiallyExpandedFamilies.map { "\(coordinator.initiallyOpenClients.first ?? "")\t\($0)" })
+            openClients = coordinator.initiallyOpenClients
+        }
     }
 
-    private func isExpanded(_ family: String) -> Binding<Bool> {
-        Binding(get: { !search.isEmpty || expanded.contains(family) },
+    @ViewBuilder
+    private func familyRows(_ fonts: [FontSummary], client: String?, indent: CGFloat) -> some View {
+        ForEach(FontFamilyGroup.group(fonts)) { family in
+            if family.fonts.count == 1, let only = family.fonts.first {
+                TeamFontRow(font: only, team: team, title: only.displayName, client: client, indent: indent)
+            } else {
+                let open = familyOpen(client, family.name)
+                TeamFamilyRow(group: family, team: team, client: client, indent: indent, isExpanded: open)
+                if open.wrappedValue {
+                    ForEach(family.fonts) { font in
+                        TeamFontRow(font: font, team: team, title: font.displayName, client: client, indent: indent, inFamily: true)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Tijdens zoeken staan alle gevonden klanten open.
+    private func clientOpen(_ id: String) -> Binding<Bool> {
+        Binding(get: { !search.isEmpty || openClients.contains(id) },
                 set: { open in
-                    if open { expanded.insert(family) } else { expanded.remove(family) }
+                    if open { openClients.insert(id) } else { openClients.remove(id) }
                 })
+    }
+
+    private func familyOpen(_ client: String?, _ family: String) -> Binding<Bool> {
+        let id = "\(client ?? "")\t\(family)"
+        return Binding(get: { expanded.contains(id) },
+                       set: { open in
+                           if open { expanded.insert(id) } else { expanded.remove(id) }
+                       })
     }
 
     private var subtitle: String {
         var parts = [L10n.fonts(team.fonts.count)]
+        let clients = Set(team.fonts.compactMap(\.client)).count
+        if clients > 0 { parts.append(clients == 1 ? L10n.t("1 klant", "1 client") : L10n.t("\(clients) klanten", "\(clients) clients")) }
         if !team.memberNames.isEmpty {
             parts.append(L10n.t("\(team.memberNames.count) Macs: ", "\(team.memberNames.count) Macs: ") + team.memberNames.joined(separator: ", "))
         }
@@ -191,8 +247,11 @@ struct TeamDetail: View {
         HStack(spacing: 10) {
             Image(systemName: "square.and.arrow.down")
                 .font(.system(size: 14, weight: .medium))
-            Text(L10n.t("Sleep fontbestanden of mappen hierheen om ze met \(team.name) te delen",
-                        "Drop font files or folders here to share them with \(team.name)"))
+            Text(usesClients
+                 ? L10n.t("Sleep fonts of mappen hierheen om ze met \(team.name) te delen, of op een klantmap hieronder",
+                          "Drop fonts or folders here to share them with \(team.name), or onto a client folder below")
+                 : L10n.t("Sleep fontbestanden of mappen hierheen om ze met \(team.name) te delen",
+                          "Drop font files or folders here to share them with \(team.name)"))
                 .font(KText.small.font)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -217,10 +276,116 @@ struct TeamDetail: View {
     }
 }
 
+/// Een klantmap in een team: alles van die klant in één keer exporteren, aan/uit zetten of weghalen.
+struct ClientRow: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let group: ClientGroup
+    let team: TeamSummary
+    @Binding var isExpanded: Bool
+    @State private var dropTargeted = false
+
+    private var keys: [String] { group.fonts.map(\.key) }
+    private var title: String { group.name ?? L10n.t("Zonder klant", "No client") }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            KDisclosureButton(isExpanded: $isExpanded)
+            Image(systemName: group.name == nil ? "tray" : (dropTargeted ? "folder.fill.badge.plus" : "folder.fill"))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(group.name == nil ? KColor.inkMuted : KColor.ink)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).kText(.bodyMedium).lineLimit(1)
+                Text(details).kText(.caption, KColor.inkMuted).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if !keys.isEmpty {
+                KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Alles van \(title) exporteren", "Export all of \(title)")) {
+                    ExportMenuItems(keys: keys, name: title)
+                }
+            }
+            if team.canWrite, team.available, let name = group.name {
+                KIconMenu(systemImage: "ellipsis", help: L10n.t("Klant", "Client")) {
+                    Button(L10n.t("Hernoem klant…", "Rename client…")) { coordinator.renameClient(name, keys: keys, in: team) }
+                    if keys.isEmpty {
+                        Button(L10n.t("Verwijder lege klant", "Delete empty client")) { coordinator.forgetEmptyClient(name, in: team) }
+                    } else {
+                        Button(L10n.t("Fonts uit de klantmap halen", "Take fonts out of the client folder")) {
+                            coordinator.setClient(nil, keys: keys, in: team)
+                        }
+                        Divider()
+                        Button(L10n.t("Haal \(name) uit het team…", "Remove \(name) from the team…"), role: .destructive) {
+                            coordinator.remove(keys, from: team, displayName: name)
+                        }
+                    }
+                }
+            }
+            if !keys.isEmpty {
+                KSwitch(isOn: Binding(get: { group.fonts.contains { !$0.excluded } },
+                                      set: { coordinator.setExcluded(keys, !$0) }))
+                    .help(L10n.t("Alle fonts van \(title) op deze Mac syncen of niet", "Sync all of \(title)'s fonts on this Mac or not"))
+            }
+        }
+        .kRow()
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(dropTargeted ? KColor.hover : .clear))
+        .opacity(!keys.isEmpty && group.fonts.allSatisfy(\.excluded) ? 0.6 : 1)
+        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
+        .contextMenu {
+            if !keys.isEmpty { ExportMenuItems(keys: keys, name: title) }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard team.canWrite, team.available else { return false }
+            coordinator.shareFiles(urls, with: team, client: group.name)
+            return true
+        } isTargeted: { targeted in
+            dropTargeted = targeted && team.canWrite
+        }
+    }
+
+    private var details: String {
+        guard !group.fonts.isEmpty else { return L10n.t("leeg", "empty") }
+        let families = Set(group.fonts.map(\.family)).count
+        var text = L10n.fonts(group.fonts.count) + " · "
+            + (families == 1 ? L10n.t("1 familie", "1 family") : L10n.t("\(families) families", "\(families) families"))
+        let excluded = group.fonts.filter(\.excluded).count
+        if excluded == group.fonts.count {
+            text += L10n.t(" · niet syncen", " · not synced")
+        } else if excluded > 0 {
+            text += L10n.t(" · \(excluded) niet syncen", " · \(excluded) not synced")
+        }
+        return text
+    }
+}
+
+/// Menu-items: een font of familie bij een klant zetten.
+struct ClientMenuItems: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let keys: [String]
+    let team: TeamSummary
+    let current: String?
+
+    var body: some View {
+        let clients = coordinator.clientNames(in: team).filter { $0 != current }
+        if !clients.isEmpty {
+            Section(L10n.t("Zet bij klant", "Move to client")) {
+                ForEach(clients, id: \.self) { client in
+                    Button(client) { coordinator.setClient(client, keys: keys, in: team) }
+                }
+            }
+        }
+        Button(L10n.t("Nieuwe klant…", "New client…")) { coordinator.newClient(in: team, keys: keys) }
+        if current != nil {
+            Button(L10n.t("Uit de klantmap halen", "Take out of the client folder")) { coordinator.setClient(nil, keys: keys, in: team) }
+        }
+    }
+}
+
 struct TeamFamilyRow: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let group: FontFamilyGroup
     let team: TeamSummary
+    var client: String?
+    var indent: CGFloat = 0
     @Binding var isExpanded: Bool
 
     var body: some View {
@@ -232,15 +397,9 @@ struct TeamFamilyRow: View {
                     .kText(.caption, KColor.inkMuted)
             }
             Spacer(minLength: 4)
-            KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
-                ExportMenuItems(keys: group.fonts.map(\.key), name: group.name)
-            }
-            if team.canWrite {
-                RemoveButton {
-                    coordinator.remove(group.fonts.map(\.key), from: team, displayName: group.name)
-                }
-            }
+            TeamRowActions(keys: group.fonts.map(\.key), name: group.name, team: team, client: client)
         }
+        .padding(.leading, indent)
         .kRow()
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
         .contextMenu { ExportMenuItems(keys: group.fonts.map(\.key), name: group.name) }
@@ -252,6 +411,8 @@ struct TeamFontRow: View {
     let font: FontSummary
     let team: TeamSummary
     let title: String
+    var client: String?
+    var indent: CGFloat = 0
     var inFamily = false
 
     var body: some View {
@@ -263,16 +424,9 @@ struct TeamFontRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
-                ExportMenuItems(keys: [font.key], name: font.displayName)
-            }
-            if team.canWrite {
-                RemoveButton {
-                    coordinator.remove([font.key], from: team, displayName: font.displayName)
-                }
-            }
+            TeamRowActions(keys: [font.key], name: font.displayName, team: team, client: client)
         }
-        .padding(.leading, inFamily ? 40 : 26)
+        .padding(.leading, indent + (inFamily ? 40 : 26))
         .kRow()
         .opacity(font.excluded ? 0.6 : 1)
         .contextMenu { ExportMenuItems(keys: [font.key], name: font.displayName) }
@@ -284,6 +438,31 @@ struct TeamFontRow: View {
         if font.excluded { parts.append(L10n.t("niet syncen op deze Mac", "not synced on this Mac")) }
         if font.inPersonal { parts.append(L10n.t("ook persoonlijk", "also personal")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Knopjes in een teamregel: exporteren, klant kiezen, uit het team halen.
+struct TeamRowActions: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let keys: [String]
+    let name: String
+    let team: TeamSummary
+    let client: String?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
+                ExportMenuItems(keys: keys, name: name)
+            }
+            if team.canWrite && team.available {
+                KIconMenu(systemImage: "folder", help: L10n.t("Klant", "Client")) {
+                    ClientMenuItems(keys: keys, team: team, current: client)
+                }
+                RemoveButton {
+                    coordinator.remove(keys, from: team, displayName: name)
+                }
+            }
+        }
     }
 }
 

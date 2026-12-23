@@ -832,7 +832,8 @@ public final class SyncEngine {
             FontSummary(key: font.key, displayName: font.info.fullName, family: font.info.familyName,
                         versionString: font.info.versionString, fileName: font.fileName,
                         excluded: excluded.contains(font.key), teamIDs: teamIDs(font.key),
-                        inPersonal: winners[font.key]?.present == true, localOnly: isLocalOnly(font.key))
+                        inPersonal: winners[font.key]?.present == true, localOnly: isLocalOnly(font.key),
+                        client: teams.lazy.compactMap { $0.available && $0.winners[font.key]?.present == true ? $0.winners[font.key]?.client : nil }.first)
         }.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         report.localOnly = report.localFonts.filter(\.localOnly).map(\.displayName)
 
