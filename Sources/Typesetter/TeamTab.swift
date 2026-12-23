@@ -103,6 +103,8 @@ struct TeamDetail: View {
                 Spacer()
                 Menu {
                     Button(L10n.t("Toon map in Finder", "Show folder in Finder")) { coordinator.revealTeam(team) }
+                        .disabled(!team.available)
+                    Button(L10n.t("Kies map opnieuw…", "Choose folder again…")) { coordinator.relocateTeam(team) }
                     Button(L10n.t("Nog een team toevoegen…", "Add another team…")) { coordinator.chooseTeamFolder() }
                     Divider()
                     Button(L10n.t("Verlaat team…", "Leave team…"), role: .destructive) { coordinator.leaveTeam(team) }
@@ -123,8 +125,11 @@ struct TeamDetail: View {
 
             if !team.available {
                 KCallout(tone: .warning, systemImage: "folder.badge.questionmark",
-                         text: L10n.t("De teammap is niet bereikbaar. Is hij nog met je gedeeld? Je teamfonts blijven gewoon staan.",
-                                      "The team folder can't be reached. Is it still shared with you? Your team fonts stay installed."))
+                         text: L10n.t("De teammap is niet bereikbaar. Hernoemd of verplaatst? Kies hem opnieuw. Je teamfonts blijven gewoon staan.",
+                                      "The team folder can't be reached. Renamed or moved? Choose it again. Your team fonts stay installed.")) {
+                    Button(L10n.t("Kies map opnieuw…", "Choose folder again…")) { coordinator.relocateTeam(team) }
+                        .buttonStyle(.kinsmen(.outline, .sm))
+                }
             } else if team.canWrite {
                 dropZone
             }

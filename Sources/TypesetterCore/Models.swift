@@ -43,6 +43,8 @@ public struct LibraryRecord: Codable, Equatable, Sendable {
     public var changedAt: Timestamp
     /// Naam van de Mac die deze wijziging deed.
     public var changedBy: String
+    /// Klant waar dit font bij hoort (alleen in teams). Ontbreekt bij oudere versies.
+    public var client: String?
 
     /// Naam van het bestand in de iCloud-map: inhoud-hash plus bestandsnaam.
     public var storedName: String { LibraryRecord.storedName(sha256: sha256, fileName: fileName) }
@@ -234,9 +236,13 @@ public struct FontSummary: Identifiable, Equatable, Sendable {
     public var inPersonal: Bool
     /// Alleen op deze Mac: in de modus hoofd-Mac, een font dat de hoofd-Mac niet heeft.
     public var localOnly: Bool
+    /// In de lijst van een team: de klant waar het font bij hoort.
+    public var client: String?
 
     public init(key: String, displayName: String, family: String, versionString: String, fileName: String,
-                excluded: Bool, teamIDs: [String] = [], inPersonal: Bool = true, localOnly: Bool = false) {
+                excluded: Bool, teamIDs: [String] = [], inPersonal: Bool = true, localOnly: Bool = false,
+                client: String? = nil) {
+        self.client = client
         self.key = key
         self.displayName = displayName
         self.family = family
@@ -246,6 +252,40 @@ public struct FontSummary: Identifiable, Equatable, Sendable {
         self.teamIDs = teamIDs
         self.inPersonal = inPersonal
         self.localOnly = localOnly
+    }
+}
+
+/// Fonts van één klant in een team, voor de lijst met klantmappen.
+public struct ClientGroup: Identifiable, Equatable, Sendable {
+    public var id: String { name ?? "" }
+    /// `nil`: fonts zonder klant.
+    public var name: String?
+    public var fonts: [FontSummary]
+
+    /// Klanten op naam, fonts zonder klant achteraan.
+    public static func group(_ fonts: [FontSummary]) -> [ClientGroup] {
+        var byClient: [String: [FontSummary]] = [:]
+        var loose: [FontSummary] = []
+        for font in fonts {
+            if let client = font.client { byClient[client, default: []].append(font) } else { loose.append(font) }
+        }
+        var groups = byClient.keys
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .map { ClientGroup(name: $0, fonts: byClient[$0] ?? []) }
+        if !loose.isEmpty { groups.append(ClientGroup(name: nil, fonts: loose)) }
+        return groups
+    }
+
+    /// Zoeken: past de klantnaam, dan de hele klant; anders alleen de fonts waarvan naam of familie past.
+    public static func filter(_ groups: [ClientGroup], search: String) -> [ClientGroup] {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return groups }
+        func matches(_ text: String) -> Bool { text.localizedCaseInsensitiveContains(query) }
+        return groups.compactMap { group in
+            if let name = group.name, matches(name) { return group }
+            let fonts = group.fonts.filter { matches($0.displayName) || matches($0.family) }
+            return fonts.isEmpty ? nil : ClientGroup(name: group.name, fonts: fonts)
+        }
     }
 }
 

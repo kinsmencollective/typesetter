@@ -66,6 +66,9 @@ enum L10n {
                          "This folder can't be a team folder. Choose a new folder, for example Typesetter/Studio, but not the Typesetter folder itself or the Fonts and Devices folders inside it.")
             case .alreadyMember(let name):
                 return t("Je bent al lid van \(name).", "You're already a member of \(name).")
+            case .differentTeam(let name):
+                return t("Deze map hoort bij een ander team (\(name)). Kies de map van dit team.",
+                         "This folder belongs to another team (\(name)). Choose this team's folder.")
             case .unknownTeam:
                 return t("Dit team bestaat niet meer op deze Mac.", "This team no longer exists on this Mac.")
             case .unavailable(let name):

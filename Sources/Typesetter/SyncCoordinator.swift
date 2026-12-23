@@ -17,6 +17,7 @@ actor SyncWorker {
 
     func joinTeam(folder: URL, name: String?) throws -> TeamMembership { try engine.joinTeam(folder: folder, createWithName: name) }
     func leaveTeam(_ id: String) throws -> [String] { try engine.leaveTeam(id) }
+    func relocateTeam(_ id: String, to folder: URL) throws -> TeamMembership { try engine.relocateTeam(id, to: folder) }
     func share(_ keys: [String], teamID: String) throws { try engine.share(keys, withTeam: teamID) }
     func shareFiles(_ urls: [URL], teamID: String) throws -> (shared: [String], skipped: [String]) {
         try engine.shareFiles(urls, withTeam: teamID)
@@ -662,6 +663,30 @@ final class SyncCoordinator: ObservableObject {
                     ? L10n.t("Je bent lid van \(team.name). De teamfonts komen nu binnen.", "You joined \(team.name). Team fonts are on their way.")
                     : L10n.t("Team \(team.name) is gemaakt. Deel de map in de Finder met je collega's (rechtsklik → Deel).",
                              "Team \(team.name) was created. Share the folder with your colleagues in Finder (right-click → Share).")
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    /// De teammap opnieuw aanwijzen (na hernoemen of verplaatsen), zonder het team te verlaten.
+    func relocateTeam(_ team: TeamSummary) {
+        guard let worker else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        let parent = URL(fileURLWithPath: team.path).deletingLastPathComponent()
+        panel.directoryURL = FileManager.default.fileExists(atPath: parent.path) ? parent : Paths.iCloudDrive
+        panel.prompt = L10n.t("Kies", "Choose")
+        panel.message = L10n.t("Waar staat de map van \(team.name) nu?", "Where is \(team.name)'s folder now?")
+        NSApp.activate()
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        Task {
+            do {
+                _ = try await worker.relocateTeam(team.teamID, to: folder)
+                message = L10n.t("De map van \(team.name) is weer gevonden.", "\(team.name)'s folder was found again.")
                 syncNow(manual: true)
             } catch {
                 message = L10n.describe(error)

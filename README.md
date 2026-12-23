@@ -85,6 +85,7 @@ Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, k
 | Situatie | Wat Typesetter doet |
 | --- | --- |
 | Font gedeeld met het team | Komt bij alle teamleden; in Font Book in de collectie "Team – <naam>" |
+| Teammap hernoemd | Typesetter vindt hem vanzelf terug als hij op dezelfde plek staat; anders: **Team → ··· → Kies map opnieuw…** |
 | Font uit het team gehaald | Verdwijnt bij alle teamleden, behalve bij wie het zelf geïnstalleerd heeft. Het font staat 30 dagen in de prullenbak |
 | Teamfont verwijderd in Font Book | Komt terug. Wil je hem op jouw Mac niet, zet dan **Niet syncen** aan |
 | Teamfont op je eigen Macs | Teamfonts gaan niet naar je persoonlijke bibliotheek; elke Mac kiest zelf of hij lid is |
