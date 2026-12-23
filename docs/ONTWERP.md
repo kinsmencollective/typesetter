@@ -84,6 +84,22 @@ Elk manifest heeft er twee optionele velden bij, zodat oudere versies ze gewoon 
 Een volgende Mac neemt in zijn eigen manifest alleen de fonts en collecties van de hoofd-Mac over. Gaat hij terug naar samenvoegen,
 dan ziet hij zijn "alleen lokaal"-fonts als nieuw en deelt hij ze alsnog.
 
+## Vormgeving
+
+De app volgt het Kinsmen-designsysteem (`kinsmencollective/kinsmen-ui`, thema "Signal"). Dat pakket is voor
+web-apps; `Sources/Typesetter/Theme.swift` is de vertaling naar SwiftUI:
+
+- **Kleuren:** de tokens uit `theme.css` (licht en donker): beige pagina, witte kaarten met een lijn, inkt voor tekst,
+  de accentkleur alleen voor de hoofdactie ("Start sync", "Kies teammap…").
+- **Lettertypes:** Inter voor tekst, Space Grotesk voor titels vanaf 18 px, met de tekstschaal uit `docs/tekst.md`.
+  De bestanden zitten in de app (`Resources/Fonts`, OFL-licentie) en worden alleen door Typesetter zelf gebruikt:
+  ze komen niet in `~/Library/Fonts` en worden dus ook niet gesynct.
+- **Knoppen:** pillen van 32 px (in lijsten en kaarten) of 40 px (dialogen), zonder schaduw; hover en indrukken
+  veranderen alleen de kleur (`docs/knoppen.md`).
+- **Schakelaars en tabbladen:** aan/gekozen is inkt; de tabbladen zijn een segmentgroep met een schuivende pil.
+
+Systeemdialogen (bevestigen, map kiezen) en het rechtsklikmenu blijven van macOS zelf.
+
 ## Hoe de sync werkt
 
 ### De iCloud-map

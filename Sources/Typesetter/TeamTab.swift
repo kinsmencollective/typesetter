@@ -10,13 +10,18 @@ struct TeamTab: View {
         let teams = coordinator.teams
         if let first = teams.first {
             let team = teams.first { $0.teamID == selected } ?? first
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 if teams.count > 1 {
-                    let picker = Picker(L10n.t("Team", "Team"), selection: Binding(get: { team.teamID }, set: { selected = $0 })) {
-                        ForEach(teams) { Text($0.name).tag($0.teamID) }
+                    if teams.count <= 3 {
+                        KSegmented(selection: Binding(get: { team.teamID }, set: { selected = $0 }),
+                                   options: teams.map { (value: $0.teamID, title: $0.name) }, height: 36)
+                    } else {
+                        Picker(L10n.t("Team", "Team"), selection: Binding(get: { team.teamID }, set: { selected = $0 })) {
+                            ForEach(teams) { Text($0.name).tag($0.teamID) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
                     }
-                    .labelsHidden()
-                    if teams.count <= 3 { picker.pickerStyle(.segmented) } else { picker.pickerStyle(.menu) }
                 }
                 TeamDetail(team: team).id(team.teamID)
             }
@@ -31,39 +36,41 @@ struct NoTeamView: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(L10n.t("Deel fonts met je team", "Share fonts with your team"))
-                .font(.headline)
+                .kText(.heading)
             Text(L10n.t("Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die je erin zet, komen vanzelf bij iedereen in het team.",
                         "A team library is a shared folder in iCloud Drive. Fonts you put in it reach everyone on the team automatically."))
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .kText(.small, KColor.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
 
-            VStack(alignment: .leading, spacing: 8) {
-                step(1, L10n.t("Maak hieronder een nieuwe, lege map, bijvoorbeeld in iCloud Drive/Typesetter, en geef het team een naam.",
-                               "Create a new, empty folder below, for example in iCloud Drive/Typesetter, and name the team."))
-                step(2, L10n.t("Deel die map in de Finder met je collega's: rechtsklik → Deel. Kies of ze mogen wijzigen of alleen kijken.",
-                               "Share that folder with your colleagues in Finder: right-click → Share. Choose whether they can make changes or only view."))
-                step(3, L10n.t("Collega's installeren Typesetter en kiezen hier dezelfde map.",
-                               "Colleagues install Typesetter and choose the same folder here."))
+            KCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    step(1, L10n.t("Maak hieronder een nieuwe, lege map, bijvoorbeeld in iCloud Drive/Typesetter, en geef het team een naam.",
+                                   "Create a new, empty folder below, for example in iCloud Drive/Typesetter, and name the team."))
+                    step(2, L10n.t("Deel die map in de Finder met je collega's: rechtsklik → Deel. Kies of ze mogen wijzigen of alleen kijken.",
+                                   "Share that folder with your colleagues in Finder: right-click → Share. Choose whether they can make changes or only view."))
+                    step(3, L10n.t("Collega's installeren Typesetter en kiezen hier dezelfde map.",
+                                   "Colleagues install Typesetter and choose the same folder here."))
+                }
             }
 
             Button(L10n.t("Kies teammap…", "Choose team folder…")) { coordinator.chooseTeamFolder() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.kinsmen(.primary, .md))
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(n)")
-                .font(.caption.bold())
-                .frame(width: 18, height: 18)
-                .background(.quaternary, in: Circle())
+                .font(KFont.body(12, weight: 600))
+                .foregroundStyle(KColor.page)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(KColor.ink))
             Text(text)
-                .font(.callout)
+                .kText(.small)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -85,13 +92,12 @@ struct TeamDetail: View {
 
     var body: some View {
         let groups = self.groups
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(team.name).font(.headline)
+                    Text(team.name).kText(.heading)
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .kText(.small, KColor.inkMuted)
                         .lineLimit(2)
                 }
                 Spacer()
@@ -101,53 +107,60 @@ struct TeamDetail: View {
                     Divider()
                     Button(L10n.t("Verlaat team…", "Leave team…"), role: .destructive) { coordinator.leaveTeam(team) }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(KColor.ink)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(KColor.card))
+                        .overlay(Circle().strokeBorder(KColor.line, lineWidth: 1))
+                        .contentShape(Circle())
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
             }
 
             if !team.available {
-                Callout(systemImage: "folder.badge.questionmark",
-                        text: L10n.t("De teammap is niet bereikbaar. Is hij nog met je gedeeld? Je teamfonts blijven gewoon staan.",
-                                     "The team folder can't be reached. Is it still shared with you? Your team fonts stay installed.")) {
-                    EmptyView()
-                }
+                KCallout(tone: .warning, systemImage: "folder.badge.questionmark",
+                         text: L10n.t("De teammap is niet bereikbaar. Is hij nog met je gedeeld? Je teamfonts blijven gewoon staan.",
+                                      "The team folder can't be reached. Is it still shared with you? Your team fonts stay installed."))
             } else if team.canWrite {
                 dropZone
             }
 
             if team.fonts.count > 8 {
-                TextField(L10n.t("Zoeken in team", "Search team"), text: $search)
-                    .textFieldStyle(.roundedBorder)
+                KSearchField(placeholder: L10n.t("Zoeken in team", "Search team"), text: $search)
             }
 
             if groups.isEmpty {
-                ContentUnavailableView(L10n.t("Nog geen teamfonts", "No team fonts yet"), systemImage: "person.2",
-                                       description: Text(team.canWrite
-                                                         ? L10n.t("Sleep fonts hierboven in het vak, of klik onder Fonts met rechts op een font.",
-                                                                  "Drag fonts into the box above, or right-click a font under Fonts.")
-                                                         : L10n.t("Zodra iemand iets deelt, verschijnt het hier.",
-                                                                  "Once someone shares something, it shows up here.")))
-                    .frame(maxHeight: .infinity)
+                KEmptyState(systemImage: "person.2",
+                            title: L10n.t("Nog geen teamfonts", "No team fonts yet"),
+                            text: team.canWrite
+                                ? L10n.t("Sleep fonts hierboven in het vak, of klik onder Fonts met rechts op een font.",
+                                         "Drag fonts into the box above, or right-click a font under Fonts.")
+                                : L10n.t("Zodra iemand iets deelt, verschijnt het hier.",
+                                         "Once someone shares something, it shows up here."))
             } else {
-                List {
-                    ForEach(groups) { group in
-                        if group.fonts.count == 1, let only = group.fonts.first {
-                            TeamFontRow(font: only, team: team, title: only.displayName)
-                        } else {
-                            DisclosureGroup(isExpanded: isExpanded(group.name)) {
-                                ForEach(group.fonts) { font in
-                                    TeamFontRow(font: font, team: team, title: font.displayName)
+                KCard(padding: 4) {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(groups) { group in
+                                if group.fonts.count == 1, let only = group.fonts.first {
+                                    TeamFontRow(font: only, team: team, title: only.displayName)
+                                } else {
+                                    TeamFamilyRow(group: group, team: team, isExpanded: isExpanded(group.name))
+                                    if isExpanded(group.name).wrappedValue {
+                                        ForEach(group.fonts) { font in
+                                            TeamFontRow(font: font, team: team, title: font.displayName, inFamily: true)
+                                        }
+                                    }
                                 }
-                            } label: {
-                                TeamFamilyRow(group: group, team: team)
                             }
                         }
                     }
                 }
-                .listStyle(.plain)
+                .frame(maxHeight: .infinity)
             }
         }
         .onAppear { expanded = coordinator.initiallyExpandedFamilies }
@@ -170,20 +183,25 @@ struct TeamDetail: View {
     }
 
     private var dropZone: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Image(systemName: "square.and.arrow.down")
+                .font(.system(size: 14, weight: .medium))
             Text(L10n.t("Sleep fontbestanden of mappen hierheen om ze met \(team.name) te delen",
                         "Drop font files or folders here to share them with \(team.name)"))
-                .font(.callout)
+                .font(KText.small.font)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(dropTargeted ? Color.accentColor : .secondary)
+        .foregroundStyle(dropTargeted ? KColor.ink : KColor.inkMuted)
         .frame(maxWidth: .infinity)
-        .padding(10)
+        .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(dropTargeted ? KColor.hover : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                .foregroundStyle(dropTargeted ? Color.accentColor : Color.secondary.opacity(0.5))
+                .foregroundStyle(dropTargeted ? KColor.ink : KColor.line)
         )
         .dropDestination(for: URL.self) { urls, _ in
             coordinator.shareFiles(urls, with: team)
@@ -198,22 +216,25 @@ struct TeamFamilyRow: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let group: FontFamilyGroup
     let team: TeamSummary
+    @Binding var isExpanded: Bool
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
+            KDisclosureButton(isExpanded: $isExpanded)
             VStack(alignment: .leading, spacing: 1) {
-                Text(group.name).fontWeight(.medium).lineLimit(1)
+                Text(group.name).kText(.bodyMedium).lineLimit(1)
                 Text(L10n.t("\(group.fonts.count) stijlen", "\(group.fonts.count) styles"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .kText(.caption, KColor.inkMuted)
             }
-            Spacer()
+            Spacer(minLength: 8)
             if team.canWrite {
                 RemoveButton {
                     coordinator.remove(group.fonts.map(\.key), from: team, displayName: group.name)
                 }
             }
         }
+        .kRow()
+        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
     }
 }
 
@@ -222,23 +243,25 @@ struct TeamFontRow: View {
     let font: FontSummary
     let team: TeamSummary
     let title: String
+    var inFamily = false
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).lineLimit(1)
+                Text(title).kText(inFamily ? .body : .bodyMedium).lineLimit(1)
                 Text(details)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 8)
             if team.canWrite {
                 RemoveButton {
                     coordinator.remove([font.key], from: team, displayName: font.displayName)
                 }
             }
         }
+        .padding(.leading, inFamily ? 40 : 26)
+        .kRow()
         .opacity(font.excluded ? 0.6 : 1)
     }
 
@@ -251,15 +274,16 @@ struct TeamFontRow: View {
     }
 }
 
+/// Stille knop met alleen een pictogram (ghost, 32 px).
 struct RemoveButton: View {
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "minus.circle")
+            Image(systemName: "minus")
+                .font(.system(size: 12, weight: .semibold))
         }
-        .buttonStyle(.borderless)
-        .foregroundStyle(.secondary)
+        .buttonStyle(.kinsmen(.ghost, .sm, iconOnly: true))
         .help(L10n.t("Haal uit het team", "Remove from the team"))
     }
 }

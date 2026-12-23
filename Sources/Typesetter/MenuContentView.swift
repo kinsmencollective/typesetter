@@ -10,17 +10,15 @@ struct MenuContentView: View {
     @State private var tab: Tab = .fonts
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             header
             banner
-            Picker("", selection: $tab) {
-                Text(L10n.t("Fonts", "Fonts")).tag(Tab.fonts)
-                Text(L10n.t("Team", "Team")).tag(Tab.team)
-                Text(L10n.t("Prullenbak", "Trash")).tag(Tab.trash)
-                Text(L10n.t("Instellingen", "Settings")).tag(Tab.settings)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            KSegmented(selection: $tab, options: [
+                (.fonts, L10n.t("Fonts", "Fonts")),
+                (.team, L10n.t("Team", "Team")),
+                (.trash, L10n.t("Prullenbak", "Trash")),
+                (.settings, L10n.t("Instellingen", "Settings")),
+            ])
 
             switch tab {
             case .fonts: FontsTab()
@@ -29,8 +27,10 @@ struct MenuContentView: View {
             case .settings: SettingsTab()
             }
         }
-        .padding(12)
-        .frame(width: 380, height: 520)
+        .padding(16)
+        .frame(width: 400, height: 560)
+        .background(KColor.page)
+        .tint(KColor.ink)
         .onAppear {
             switch coordinator.initialTab {
             case "team": tab = .team
@@ -43,25 +43,25 @@ struct MenuContentView: View {
     // MARK: Kop
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Typesetter").font(.headline)
+                Text("Typesetter").kText(.heading)
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     Text(statusText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .kText(.small, KColor.inkMuted)
                         .lineLimit(2)
                 }
             }
             Spacer()
             if coordinator.phase == .syncing {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).frame(width: 32, height: 32)
             } else {
                 Button {
                     coordinator.syncNow(manual: true)
                 } label: {
                     Label(L10n.t("Sync nu", "Sync now"), systemImage: "arrow.triangle.2.circlepath")
                 }
+                .buttonStyle(.kinsmen(.outline, .sm))
                 .disabled(coordinator.phase == .noICloud)
             }
         }
@@ -73,7 +73,7 @@ struct MenuContentView: View {
         case .noICloud: return L10n.t("iCloud Drive staat niet aan op deze Mac", "iCloud Drive is off on this Mac")
         case .awaitingFirstSync: return L10n.t("Wacht op je akkoord voor de eerste sync", "Waiting for you to approve the first sync")
         case .syncing: return L10n.t("Bezig met syncen…", "Syncing…")
-        case .failed(let message): return message
+        case .failed: return L10n.t("Er ging iets mis", "Something went wrong")
         case .idle:
             if coordinator.paused { return L10n.t("Gepauzeerd", "Paused") }
             guard let last = coordinator.lastSync else { return L10n.t("Klaar", "Ready") }
@@ -90,53 +90,66 @@ struct MenuContentView: View {
     @ViewBuilder
     private var banner: some View {
         if coordinator.phase == .noICloud {
-            Callout(systemImage: "icloud.slash",
-                    text: L10n.t("Zet iCloud Drive aan in Systeeminstellingen → [je naam] → iCloud. Typesetter bewaart je bibliotheek daar.",
-                                 "Turn on iCloud Drive in System Settings → [your name] → iCloud. Typesetter keeps your library there.")) {
+            KCallout(tone: .warning, systemImage: "icloud.slash",
+                     text: L10n.t("Zet iCloud Drive aan in Systeeminstellingen → [je naam] → iCloud. Typesetter bewaart je bibliotheek daar.",
+                                  "Turn on iCloud Drive in System Settings → [your name] → iCloud. Typesetter keeps your library there.")) {
                 Button(L10n.t("Opnieuw proberen", "Try again")) { coordinator.retryStart() }
+                    .buttonStyle(.kinsmen(.outline, .sm))
             }
         } else if coordinator.phase == .awaitingFirstSync {
-            Callout(systemImage: "checklist",
-                    text: L10n.t("Bekijk eerst wat de eerste sync op deze Mac gaat doen.",
-                                 "First, review what the first sync will do on this Mac.")) {
+            KCallout(systemImage: "checklist",
+                     text: L10n.t("Bekijk eerst wat de eerste sync op deze Mac gaat doen.",
+                                  "First, review what the first sync will do on this Mac.")) {
                 Button(L10n.t("Bekijk overzicht", "Review")) { coordinator.showFirstSyncOverview() }
+                    .buttonStyle(.kinsmen(.primary, .sm))
             }
+        } else if case .failed(let text) = coordinator.phase {
+            KCallout(tone: .danger, systemImage: "exclamationmark.triangle", text: text)
         } else if let message = coordinator.message {
-            Callout(systemImage: "info.circle", text: message) {
+            KCallout(systemImage: "info.circle", text: message) {
                 Button(L10n.t("OK", "OK")) { coordinator.dismissMessage() }
+                    .buttonStyle(.kinsmen(.outline, .sm))
             }
         } else if let problems = coordinator.report?.problems, !problems.isEmpty {
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
-                        Text(L10n.describe(problem)).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            } label: {
-                Label(L10n.t("\(problems.count) aandachtspunt(en)", "\(problems.count) issue(s)"),
-                      systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-            }
+            ProblemsCallout(problems: problems)
         }
     }
 }
 
-struct Callout<Actions: View>: View {
-    let systemImage: String
-    let text: String
-    @ViewBuilder let actions: () -> Actions
+/// Aandachtspunten van de laatste ronde, in te klappen.
+struct ProblemsCallout: View {
+    let problems: [SyncProblem]
+    @State private var open = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: systemImage).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
-                actions()
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle").font(.system(size: 13, weight: .medium))
+                    Text(L10n.t("\(problems.count) aandachtspunt(en)", "\(problems.count) issue(s)")).font(KText.small.font)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .foregroundStyle(KColor.warningInk)
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
+            .buttonStyle(.plain)
+            if open {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
+                        Text(L10n.describe(problem))
+                            .kText(.caption, KColor.warningInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
         }
-        .padding(10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(KColor.warningSoft))
     }
 }
 
@@ -157,66 +170,59 @@ struct FontsTab: View {
 
     var body: some View {
         let groups = self.groups
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(L10n.t("Zoeken", "Search"), text: $search)
-                .textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: 10) {
+            KSearchField(placeholder: L10n.t("Zoeken", "Search"), text: $search)
 
             Text(countsText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .kText(.caption, KColor.inkMuted)
+                .padding(.horizontal, 4)
 
             if coordinator.isFollower, !coordinator.localOnlyFonts.isEmpty, search.isEmpty {
                 let count = coordinator.localOnlyFonts.count
                 let primary = coordinator.mode?.primaryName ?? L10n.t("de hoofd-Mac", "the main Mac")
-                HStack(spacing: 8) {
-                    Image(systemName: "laptopcomputer").foregroundStyle(.secondary)
-                    Text(L10n.t("\(L10n.fonts(count)) alleen op deze Mac, niet op \(primary)",
-                                "\(L10n.fonts(count)) only on this Mac, not on \(primary)"))
-                        .font(.caption)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                KCallout(tone: .warning, systemImage: "laptopcomputer",
+                         text: L10n.t("\(L10n.fonts(count)) alleen op deze Mac, niet op \(primary).",
+                                      "\(L10n.fonts(count)) only on this Mac, not on \(primary).")) {
                     Button(L10n.t("Opschonen…", "Clean up…")) { coordinator.removeLocalOnlyFonts() }
-                        .controlSize(.small)
+                        .buttonStyle(.kinsmen(.outline, .sm))
                 }
-                .padding(8)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             }
 
             if groups.isEmpty, coordinator.report == nil, coordinator.preview == nil {
                 // De eerste ronde na het opstarten loopt nog.
-                VStack(spacing: 8) {
-                    ProgressView()
+                VStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
                     Text(L10n.t("Typesetter vergelijkt je fonts met je andere Macs…", "Typesetter is comparing your fonts with your other Macs…"))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .kText(.small, KColor.inkMuted)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if groups.isEmpty {
-                ContentUnavailableView(search.isEmpty ? L10n.t("Nog geen fonts", "No fonts yet") : L10n.t("Niets gevonden", "Nothing found"),
-                                       systemImage: "textformat",
-                                       description: Text(search.isEmpty
-                                                         ? L10n.t("Installeer fonts met Font Book; Typesetter neemt ze vanzelf mee.",
-                                                                  "Install fonts with Font Book; Typesetter picks them up automatically.")
-                                                         : ""))
-                    .frame(maxHeight: .infinity)
+                KEmptyState(systemImage: "textformat",
+                            title: search.isEmpty ? L10n.t("Nog geen fonts", "No fonts yet") : L10n.t("Niets gevonden", "Nothing found"),
+                            text: search.isEmpty ? L10n.t("Installeer fonts met Font Book; Typesetter neemt ze vanzelf mee.",
+                                                          "Install fonts with Font Book; Typesetter picks them up automatically.") : "")
             } else {
-                List {
-                    ForEach(groups) { group in
-                        if group.fonts.count == 1, let only = group.fonts.first {
-                            FontRow(font: only)
-                        } else {
-                            DisclosureGroup(isExpanded: isExpanded(group.name)) {
-                                ForEach(group.fonts) { font in
-                                    FontRow(font: font, inFamily: true)
+                KCard(padding: 4) {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(groups) { group in
+                                if group.fonts.count == 1, let only = group.fonts.first {
+                                    FontRow(font: only)
+                                } else {
+                                    FamilyRow(group: group, isExpanded: isExpanded(group.name))
+                                    if isExpanded(group.name).wrappedValue {
+                                        ForEach(group.fonts) { font in
+                                            FontRow(font: font, inFamily: true)
+                                        }
+                                    }
                                 }
-                            } label: {
-                                FamilyRow(group: group)
                             }
                         }
                     }
+                    .scrollIndicators(.automatic)
                 }
-                .listStyle(.plain)
+                .frame(maxHeight: .infinity)
             }
         }
         .onAppear { expanded = coordinator.initiallyExpandedFamilies }
@@ -247,30 +253,28 @@ struct FontsTab: View {
 struct FamilyRow: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let group: FontFamilyGroup
+    @Binding var isExpanded: Bool
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
+            KDisclosureButton(isExpanded: $isExpanded)
             VStack(alignment: .leading, spacing: 1) {
                 Text(group.name)
-                    .fontWeight(.medium)
+                    .kText(.bodyMedium)
                     .lineLimit(1)
                 Text(details)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 8)
             // Aan zolang er nog een stijl gesynct wordt; omzetten geldt voor de hele familie.
-            Toggle(isOn: Binding(get: { group.syncedCount > 0 },
-                                 set: { coordinator.setExcluded(group.fonts.map(\.key), !$0) })) {
-                EmptyView()
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .labelsHidden()
-            .help(L10n.t("Hele familie syncen of niet", "Sync the whole family or not"))
+            KSwitch(isOn: Binding(get: { group.syncedCount > 0 },
+                                  set: { coordinator.setExcluded(group.fonts.map(\.key), !$0) }))
+                .help(L10n.t("Hele familie syncen of niet", "Sync the whole family or not"))
         }
+        .kRow()
         .opacity(group.syncedCount == 0 ? 0.6 : 1)
+        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
         .contextMenu {
             TeamMenuItems(keys: group.fonts.map(\.key),
                           inTeams: group.fonts.dropFirst().reduce(Set(group.fonts.first?.teamIDs ?? [])) { $0.intersection($1.teamIDs) },
@@ -306,25 +310,22 @@ struct FontRow: View {
     var inFamily = false
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(font.displayName)
+                    .kText(inFamily ? .body : .bodyMedium)
                     .lineLimit(1)
                 Text(details)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
             }
-            Spacer()
-            Toggle(isOn: Binding(get: { !font.excluded }, set: { coordinator.setExcluded(font.key, !$0) })) {
-                EmptyView()
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-            .labelsHidden()
-            .help(font.excluded ? L10n.t("Niet syncen: blijft alleen op deze Mac", "Don't sync: stays on this Mac only")
-                                : L10n.t("Wordt gesynct", "Syncing"))
+            Spacer(minLength: 8)
+            KSwitch(isOn: Binding(get: { !font.excluded }, set: { coordinator.setExcluded(font.key, !$0) }))
+                .help(font.excluded ? L10n.t("Niet syncen: blijft alleen op deze Mac", "Don't sync: stays on this Mac only")
+                                    : L10n.t("Wordt gesynct", "Syncing"))
         }
+        .padding(.leading, inFamily ? 40 : 26)
+        .kRow()
         .opacity(font.excluded ? 0.6 : 1)
         .contextMenu {
             TeamMenuItems(keys: [font.key], inTeams: Set(font.teamIDs), displayName: font.displayName)
@@ -374,20 +375,26 @@ struct TrashTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if coordinator.trash.isEmpty {
-                ContentUnavailableView(L10n.t("Prullenbak is leeg", "Trash is empty"), systemImage: "trash",
-                                       description: Text(L10n.t("Verwijderde en vervangen fonts blijven hier 30 dagen staan.",
-                                                                "Removed and replaced fonts stay here for 30 days.")))
-                    .frame(maxHeight: .infinity)
+                KEmptyState(systemImage: "trash",
+                            title: L10n.t("Prullenbak is leeg", "Trash is empty"),
+                            text: L10n.t("Verwijderde en vervangen fonts blijven hier 30 dagen staan.",
+                                         "Removed and replaced fonts stay here for 30 days."))
             } else {
-                List(coordinator.trash) { entry in
-                    TrashRow(entry: entry)
+                KCard(padding: 4) {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(coordinator.trash) { entry in
+                                TrashRow(entry: entry)
+                            }
+                        }
+                    }
                 }
-                .listStyle(.plain)
+                .frame(maxHeight: .infinity)
                 Text(L10n.t("Items blijven 30 dagen bewaard.", "Items are kept for 30 days."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .kText(.caption, KColor.inkMuted)
+                    .padding(.horizontal, 4)
             }
         }
     }
@@ -398,28 +405,28 @@ struct TrashRow: View {
     let entry: TrashEntry
 
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.displayName).lineLimit(1)
+                Text(entry.displayName).kText(.bodyMedium).lineLimit(1)
                 Text(details)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .kText(.caption, KColor.inkMuted)
                     .lineLimit(2)
             }
-            Spacer()
+            Spacer(minLength: 8)
             switch entry.reason {
             case .deleted:
                 Button(L10n.t("Zet terug", "Restore")) { coordinator.restore(entry) }
-                    .controlSize(.small)
+                    .buttonStyle(.kinsmen(.outline, .sm))
                     .disabled(!canRestore)
             case .replaced:
                 // Een oudere versie terugzetten heeft geen zin: de nieuwste versie wint altijd.
                 // Wel kun je het bestand zelf pakken.
                 Button(L10n.t("Toon", "Show")) { coordinator.revealInFinder(entry) }
-                    .controlSize(.small)
+                    .buttonStyle(.kinsmen(.outline, .sm))
                     .help(L10n.t("Toon het oude bestand in de Finder", "Show the old file in Finder"))
             }
         }
+        .kRow()
     }
 
     /// Een teamfont terugzetten mag alleen met schrijfrechten in dat team.
@@ -452,20 +459,21 @@ struct SyncModeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).fontWeight(.medium)
+            Text(title).kText(.bodyMedium)
             Text(explanation)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .kText(.small, KColor.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
+            HStack(spacing: 8) {
                 if !coordinator.isPrimary {
                     Button(L10n.t("Maak deze Mac de hoofd-Mac…", "Make this the main Mac…")) { coordinator.makePrimary() }
+                        .buttonStyle(.kinsmen(.outline, .sm))
                 }
                 if coordinator.mode?.kind == .primary {
                     Button(L10n.t("Terug naar samenvoegen…", "Back to merging…")) { coordinator.useMergeMode() }
+                        .buttonStyle(.kinsmen(.outline, .sm))
                 }
             }
-            .controlSize(.small)
+            .padding(.top, 4)
             .disabled(coordinator.report == nil)
         }
     }
@@ -497,53 +505,105 @@ struct SettingsTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
 
     var body: some View {
-        Form {
-            Toggle(L10n.t("Sync pauzeren", "Pause syncing"), isOn: $coordinator.paused)
-            Toggle(L10n.t("Starten bij inloggen", "Launch at login"),
-                   isOn: Binding(get: { coordinator.launchAtLogin }, set: { coordinator.setLaunchAtLogin($0) }))
-                .disabled(!LoginItem.isAvailable)
-            Toggle(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
-                   isOn: $coordinator.notificationsEnabled)
-            Toggle(isOn: $coordinator.syncCollections) {
-                Text(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"))
-                if coordinator.syncCollections, let count = coordinator.report?.collectionCount {
-                    Text(count == 1 ? L10n.t("1 collectie", "1 collection") : L10n.t("\(count) collecties", "\(count) collections"))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                KSubheading(L10n.t("Sync", "Sync"))
+                KCard(padding: 4) {
+                    settingRow(L10n.t("Sync pauzeren", "Pause syncing"), isOn: $coordinator.paused)
+                    divider
+                    settingRow(L10n.t("Starten bij inloggen", "Launch at login"),
+                               isOn: Binding(get: { coordinator.launchAtLogin }, set: { coordinator.setLaunchAtLogin($0) }))
+                        .disabled(!LoginItem.isAvailable)
+                    divider
+                    settingRow(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
+                               isOn: $coordinator.notificationsEnabled)
+                    divider
+                    settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
+                               detail: collectionsDetail, isOn: $coordinator.syncCollections)
                 }
-            }
 
-            Section(L10n.t("Sync-modus", "Sync mode")) {
-                SyncModeView()
-            }
+                KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 8)
+                KCard { SyncModeView() }
 
-            LabeledContent(L10n.t("Deze Mac", "This Mac"), value: coordinator.deviceName)
-            if let names = coordinator.report?.deviceNames, !names.isEmpty {
-                LabeledContent(L10n.t("Macs", "Macs"), value: names.joined(separator: ", "))
-            }
-            LabeledContent(L10n.t("Bibliotheek", "Library")) {
-                Button(L10n.t("Toon in Finder", "Show in Finder")) { coordinator.revealLibrary() }
-                    .controlSize(.small)
-            }
-            LabeledContent(L10n.t("Logboek", "Log")) {
-                Button(L10n.t("Toon in Finder", "Show in Finder")) { coordinator.revealLog() }
-                    .controlSize(.small)
-            }
+                KSubheading(L10n.t("Deze Mac", "This Mac")).padding(.top, 8)
+                KCard(padding: 4) {
+                    infoRow(L10n.t("Naam", "Name"), coordinator.deviceName)
+                    if let names = coordinator.report?.deviceNames, !names.isEmpty {
+                        divider
+                        infoRow(L10n.t("Macs", "Macs"), names.joined(separator: ", "))
+                    }
+                    divider
+                    buttonRow(L10n.t("Bibliotheek", "Library")) { coordinator.revealLibrary() }
+                    divider
+                    buttonRow(L10n.t("Logboek", "Log")) { coordinator.revealLog() }
+                }
 
-            if !LoginItem.isAvailable {
-                Text(L10n.t("Starten bij inloggen en meldingen werken alleen als Typesetter als app is gebouwd (scripts/build-app.sh).",
-                            "Launch at login and notifications only work when Typesetter is built as an app (scripts/build-app.sh)."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if !LoginItem.isAvailable {
+                    Text(L10n.t("Starten bij inloggen en meldingen werken alleen als Typesetter als app is gebouwd (scripts/build-app.sh).",
+                                "Launch at login and notifications only work when Typesetter is built as an app (scripts/build-app.sh)."))
+                        .kText(.caption, KColor.inkMuted)
+                        .padding(.horizontal, 4)
+                }
+
+                HStack {
+                    Text(appVersion).kText(.caption, KColor.inkMuted)
+                    Spacer()
+                    Button(L10n.t("Stop Typesetter", "Quit Typesetter")) { NSApplication.shared.terminate(nil) }
+                        .buttonStyle(.kinsmen(.outline, .sm))
+                }
+                .padding(.horizontal, 4)
+                .padding(.top, 8)
             }
         }
-        .formStyle(.grouped)
+        .scrollIndicators(.automatic)
         .frame(maxHeight: .infinity)
+    }
 
-        HStack {
-            Text(appVersion).font(.caption).foregroundStyle(.secondary)
-            Spacer()
-            Button(L10n.t("Stop Typesetter", "Quit Typesetter")) { NSApplication.shared.terminate(nil) }
-                .controlSize(.small)
+    private var divider: some View {
+        Rectangle().fill(KColor.line).frame(height: 1).padding(.horizontal, 8)
+    }
+
+    private var collectionsDetail: String? {
+        guard coordinator.syncCollections, let count = coordinator.report?.collectionCount else { return nil }
+        return count == 1 ? L10n.t("1 collectie", "1 collection") : L10n.t("\(count) collecties", "\(count) collections")
+    }
+
+    private func settingRow(_ title: String, detail: String? = nil, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).kText(.body)
+                if let detail { Text(detail).kText(.caption, KColor.inkMuted) }
+            }
+            Spacer(minLength: 8)
+            KSwitch(isOn: isOn)
         }
+        .padding(.horizontal, 8)
+        .frame(minHeight: 40)
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).kText(.body)
+            Spacer(minLength: 8)
+            Text(value)
+                .kText(.small, KColor.inkMuted)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(2)
+                .truncationMode(.middle)
+        }
+        .padding(.horizontal, 8)
+        .frame(minHeight: 40)
+    }
+
+    private func buttonRow(_ title: String, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Text(title).kText(.body)
+            Spacer(minLength: 8)
+            Button(L10n.t("Toon in Finder", "Show in Finder"), action: action)
+                .buttonStyle(.kinsmen(.outline, .sm))
+        }
+        .padding(.horizontal, 8)
+        .frame(minHeight: 44)
     }
 
     private var appVersion: String {

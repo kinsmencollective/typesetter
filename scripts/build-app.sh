@@ -22,6 +22,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Typesetter" "$APP/Contents/MacOS/Typesetter"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# Lettertypes van het Kinsmen-designsysteem (Inter, Space Grotesk). Alleen voor de app zelf;
+# ze komen niet in je Fonts-map en worden dus ook niet gesynct.
+cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 
 # Geen Developer-account: "ad-hoc" ondertekenen. Werkt prima op je eigen Mac.
 codesign --force --sign - "$APP"

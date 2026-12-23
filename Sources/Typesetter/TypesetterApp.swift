@@ -26,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         host.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: host)
         window.title = "Typesetter"
+        if ProcessInfo.processInfo.environment["TYPESETTER_DEMO_DARK"] == "1" {
+            window.appearance = NSAppearance(named: .darkAqua)
+        }
         window.isReleasedWhenClosed = false
         window.center()
         window.makeKeyAndOrderFront(nil)

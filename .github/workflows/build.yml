@@ -88,6 +88,11 @@ jobs:
           sleep 8
           screencapture -x settings-demo.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_DARK=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-dark-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x dark-demo.png
+          kill $PID || true
 
       - name: Publish release
         # Alleen vanaf main; een wip-branch bouwt en test alleen.
