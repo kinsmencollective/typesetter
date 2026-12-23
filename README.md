@@ -8,13 +8,15 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 - **Font Book blijft je fontprogramma.** Typesetter werkt op de achtergrond, in de menubalk.
 - **Veilig.** Een verwijderd of vervangen font staat 30 dagen in de prullenbak van Typesetter, en bovendien in de Prullenmand van de Finder.
 
-> Status: **versie 2**: persoonlijke sync tussen je eigen Macs plus een teambibliotheek. Het syncen van je eigen collecties en de modus "hoofd-Mac" volgen. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
+> Status: **versie 3**: persoonlijke sync tussen je eigen Macs, je Font Book-collecties, de modus "hoofd-Mac" en een of meer teambibliotheken. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
 
 ## Wat er gesynct wordt
 
 - Fonts in `~/Library/Fonts`, de map waarin Font Book standaard installeert, inclusief submappen.
 - Alleen `.ttf`, `.otf`, `.ttc` en `.otc`.
 - **Niet:** systeemfonts, Adobe Fonts (Creative Cloud regelt die zelf), oude formaten zoals `.dfont` en suitcases, en fonts in `/Library/Fonts`.
+- Je **Font Book-collecties** met losse fonts of hele families, ook de standaardcollecties van macOS (zoals "Modern" en "Web").
+  Slimme collecties en de teamcollecties "Team – …" gaan niet mee. Uitzetten kan onder **Instellingen → Font Book-collecties syncen**.
 
 ## Regels
 
@@ -28,6 +30,24 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 
 Typesetter herkent een font aan zijn interne PostScript-naam, niet aan de bestandsnaam.
 
+Bij collecties wint de laatste wijziging: een collectie die je op de ene Mac aanpast of verwijdert, wordt op de andere Mac ook aangepast of verwijderd.
+Hebben twee Macs de eerste keer een collectie met dezelfde naam, dan worden ze samengevoegd.
+
+## Hoofd-Mac
+
+Standaard voegt Typesetter samen: alle Macs zijn gelijk. Wil je dat één Mac bepaalt, kies dan op die Mac
+**Instellingen → Maak deze Mac de hoofd-Mac**. Dat geldt dan voor al je Macs.
+
+| Situatie | Wat Typesetter doet |
+| --- | --- |
+| Font of collectie nieuw, gewijzigd of weg op de hoofd-Mac | Gebeurt ook op de andere Macs |
+| Font of collectie weggegooid op een andere Mac | Komt terug |
+| Extra font geïnstalleerd op een andere Mac | Blijft staan als **alleen lokaal** en gaat niet naar de hoofd-Mac. Met **Opschonen…** onder **Fonts** haal je die fonts weg (naar de Prullenmand) |
+| Teamfonts | Blijven gewoon van het team; de hoofd-Mac gaat alleen over je persoonlijke fonts |
+| Gegevens van de hoofd-Mac nog niet binnen | Er verandert niets aan je persoonlijke fonts tot ze er zijn |
+
+Terug naar samenvoegen: **Instellingen → Terug naar samenvoegen**. Fonts die "alleen lokaal" waren, gaan dan alsnog naar je andere Macs.
+
 ## Teambibliotheek
 
 Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, komen bij iedereen in het team.
@@ -39,6 +59,8 @@ Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, k
 2. Deel die map in de Finder: rechtsklik → **Deel**. Nodig je collega's uit en kies of ze mogen wijzigen of alleen kijken.
 
 **Lid worden:** accepteer de uitnodiging, installeer Typesetter en kies onder **Team** dezelfde map.
+
+**Meer teams:** kies onder **Team** in het menu (•••) **Nog een team toevoegen…**. Met de knoppen bovenin wissel je tussen je teams.
 
 **Fonts delen:** sleep fontbestanden of mappen in het vak onder **Team**, of klik onder **Fonts** met rechts op een font of familie en kies **Deel met …**.
 

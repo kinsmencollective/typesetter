@@ -11,7 +11,7 @@ Dit zijn de afspraken uit de ontwerpsessie, plus de technische uitwerking. Nieuw
 | Opslag | Een gewone iCloud Drive-map. Geen server, geen CloudKit, geen Developer-account |
 | Wat synct | Alleen zelf geïnstalleerde TTF, OTF, TTC en OTC in `~/Library/Fonts` |
 | Niet | Systeemfonts, Adobe Fonts, `.dfont` en suitcases, `/Library/Fonts`, aan/uit-status in Font Book |
-| Sync-modus | Standaard **samenvoegen** (alles overal). Optioneel later: **hoofd-Mac** |
+| Sync-modus | Standaard **samenvoegen** (alles overal). Optioneel: **hoofd-Mac** (versie 3) |
 | Verwijderen | Geldt op alle Macs. Het font gaat 30 dagen naar de prullenbak |
 | Versieconflict | Herkennen op PostScript-naam. Het hoogste versienummer wint; de oude versie gaat naar de prullenbak |
 | Uitsluiten | Schakelaar "Niet syncen" per font, per Mac |
@@ -27,7 +27,7 @@ Dit zijn de afspraken uit de ontwerpsessie, plus de technische uitwerking. Nieuw
 
 1. **Versie 1 (klaar):** persoonlijke sync tussen je eigen Macs (samenvoegen), prullenbak, conflictafhandeling op versie, overzicht bij de eerste sync, "Niet syncen". In 0.1.1 kwam de fontlijst per familie erbij.
 2. **Versie 2 (klaar, 0.2.0):** teambibliotheek. Een gedeelde iCloud Drive-map die je zelf kiest met "Kies teammap", de knop "Deel met team" plus slepen naar het menubalkicoon, rechten via iCloud-delen, en een automatische Font Book-collectie "Team – …". Haal je een font uit het team, dan verdwijnt hij bij iedereen, behalve bij wie hem ook persoonlijk heeft.
-3. **Versie 3:** eigen Font Book-collecties syncen (via `NSFontCollection`), de modus "hoofd-Mac" (extra fonts op een volgende Mac blijven staan als "alleen lokaal", met een knop "Opschonen"), en meerdere teambibliotheken.
+3. **Versie 3 (klaar, 0.3.0):** eigen Font Book-collecties syncen (via `NSFontCollection`), de modus "hoofd-Mac" (extra fonts op een volgende Mac blijven staan als "alleen lokaal", met een knop "Opschonen"), en meerdere teambibliotheken.
 
 ## Teambibliotheek (versie 2)
 
@@ -43,7 +43,7 @@ Dit zijn de afspraken uit de ontwerpsessie, plus de technische uitwerking. Nieuw
 | Teammap onbereikbaar | Teamfonts blijven staan, er verandert niets, en ze worden ook geen persoonlijke fonts. Typesetter meldt het probleem |
 | Versies tussen team en persoonlijk | Ook hier wint het hoogste versienummer. Je persoonlijke bibliotheek krijgt de nieuwere versie dan ook |
 | Rechten | Via iCloud-delen. Typesetter test of het in de teammap mag schrijven; zo niet, dan kun je alleen kijken |
-| Aantal teams | De app toont nu één team; de opbouw ondersteunt er meer |
+| Aantal teams | Meerdere teams; in versie 3 kwam de keuze tussen teams in het tabblad Team erbij |
 
 ### Teammap
 
@@ -58,6 +58,31 @@ Studio Team/        (gedeeld via iCloud Drive)
 
 Een lid met schrijfrechten schrijft alleen naar zijn eigen manifest als hij iets deelt, weghaalt of terugzet. Voor de rest leest Typesetter alleen.
 Per Mac houdt `state.json` bij welke fonts Typesetter uit welk team heeft geïnstalleerd (`teamKeys`).
+
+## Versie 3: collecties en hoofd-Mac
+
+### Keuzes die tijdens het bouwen zijn gemaakt
+
+| Vraag | Keuze |
+| --- | --- |
+| Welke collecties | Alle collecties in `~/Library/FontCollections` met losse fonts (PostScript-naam), hele families of familie + stijl. Ook de standaardcollecties van macOS ("Fun", "Modern", "PDF", "Traditional", "Web"). Niet: slimme collecties, lege collecties, "Team – …" en `com.apple.…` |
+| Conflicten bij collecties | De laatste wijziging wint. Bij de eerste keer worden collecties met dezelfde naam samengevoegd, zodat er niets verloren gaat |
+| Collecties niet te lezen | Dan slaat de ronde collecties over; ze gelden niet als verwijderd |
+| Wie kiest de hoofd-Mac | Elke Mac kan zichzelf hoofd-Mac maken of terug naar samenvoegen. De laatste keuze geldt voor alle Macs; die staat in elk manifest (`mode`) |
+| Weggooien op een volgende Mac | Komt terug: de hoofd-Mac bepaalt |
+| Extra fonts op een volgende Mac | Blijven staan als "alleen lokaal". **Opschonen…** gooit alleen fonts weg die de hoofd-Mac niet heeft en die niet uit een team komen, en vraagt eerst om bevestiging |
+| Hoofd-Mac nog niet binnen | Een volgende Mac verandert dan niets aan persoonlijke fonts en collecties, en "Opschonen" weigert |
+| Teams en hoofd-Mac | Staan los van elkaar: teamfonts komen altijd van het team |
+
+### In de manifesten
+
+Elk manifest heeft er twee optionele velden bij, zodat oudere versies ze gewoon overslaan:
+
+- `collections`: per naam de leden (`name:<PostScript>`, `family:<familie>`, `face:<familie>\t<stijl>`), `present`, `changedAt` en `changedBy`.
+- `mode`: `merge` of `primary`, met de ID en naam van de hoofd-Mac en wanneer dat gekozen is.
+
+Een volgende Mac neemt in zijn eigen manifest alleen de fonts en collecties van de hoofd-Mac over. Gaat hij terug naar samenvoegen,
+dan ziet hij zijn "alleen lokaal"-fonts als nieuw en deelt hij ze alsnog.
 
 ## Hoe de sync werkt
 
@@ -107,6 +132,7 @@ Fontbestanden zijn naar hun inhoud genoemd: hetzelfde font van twee Macs is hetz
 
 - De klokken van je Macs moeten ongeveer gelijk lopen; dat regelt macOS normaal zelf.
 - Een bewust oudere versie terugzetten kan niet, want de nieuwste wint altijd. Het oude bestand is wel via de prullenbak te vinden ("Toon").
+- Slimme collecties gaan niet mee; die kun je op elke Mac zelf maken.
 - Font Book merkt nieuwe bestanden in `~/Library/Fonts` vanzelf op. Programma's die al open staan, zoals de Adobe-apps, moeten soms opnieuw starten voordat ze een nieuw font zien.
 
 ## Licenties
