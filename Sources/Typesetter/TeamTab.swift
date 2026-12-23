@@ -222,7 +222,7 @@ struct TeamFamilyRow: View {
         HStack(spacing: 6) {
             KDisclosureButton(isExpanded: $isExpanded)
             VStack(alignment: .leading, spacing: 1) {
-                Text(group.name).kText(.bodyMedium).lineLimit(1)
+                FontTitle(text: group.name, font: FontPreview.representative(of: group.fonts), fallback: .bodyMedium)
                 Text(L10n.t("\(group.fonts.count) stijlen", "\(group.fonts.count) styles"))
                     .kText(.caption, KColor.inkMuted)
             }
@@ -252,7 +252,7 @@ struct TeamFontRow: View {
     var body: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).kText(inFamily ? .body : .bodyMedium).lineLimit(1)
+                FontTitle(text: title, font: font, fallback: inFamily ? .body : .bodyMedium)
                 Text(details)
                     .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)

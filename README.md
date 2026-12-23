@@ -54,6 +54,10 @@ Wil je fonts naar iemand sturen? Klik onder **Fonts** of **Team** in de regel va
 deel-knopje (↑) en kies **Exporteer…** (naar een map) of **Exporteer als zip…**. Rechtsklikken kan ook.
 Een collectie exporteer je onder **Instellingen → Collecties**.
 
+In de lijst staat de naam van elk font in dat font zelf, zodat je ziet hoe het eruitziet. Heeft een font niet alle
+letters van zijn naam (bijvoorbeeld een symboolfont), dan zie je de gewone letter. Uitzetten kan onder
+**Instellingen → Namen tonen in het font zelf**.
+
 Met het knopje met de twee poppetjes deel je een font of familie met een team, of haal je hem eruit.
 
 Je krijgt de originele bestanden met hun eigen namen. Een familie of collectie komt in een map met die naam.

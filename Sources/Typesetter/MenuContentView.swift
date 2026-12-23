@@ -257,9 +257,7 @@ struct FamilyRow: View {
         HStack(spacing: 6) {
             KDisclosureButton(isExpanded: $isExpanded)
             VStack(alignment: .leading, spacing: 1) {
-                Text(group.name)
-                    .kText(.bodyMedium)
-                    .lineLimit(1)
+                FontTitle(text: group.name, font: FontPreview.representative(of: group.fonts), fallback: .bodyMedium)
                 Text(details)
                     .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
@@ -314,9 +312,7 @@ struct FontRow: View {
     var body: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(font.displayName)
-                    .kText(inFamily ? .body : .bodyMedium)
-                    .lineLimit(1)
+                FontTitle(text: font.displayName, font: font, fallback: inFamily ? .body : .bodyMedium)
                 Text(details)
                     .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
@@ -580,6 +576,7 @@ struct SyncModeView: View {
 struct SettingsTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @State private var showTrash = false
+    @AppStorage("showFontPreviews") private var showPreviews = true
 
     var body: some View {
         if showTrash {
@@ -617,6 +614,9 @@ struct SettingsTab: View {
                     divider
                     settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
                                detail: collectionsDetail, isOn: $coordinator.syncCollections)
+                    divider
+                    settingRow(L10n.t("Namen tonen in het font zelf", "Show names in the font itself"),
+                               isOn: $showPreviews)
                 }
 
                 KSubheading(L10n.t("Collecties", "Collections")).padding(.top, 8)

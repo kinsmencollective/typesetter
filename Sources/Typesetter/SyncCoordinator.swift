@@ -580,6 +580,11 @@ final class SyncCoordinator: ObservableObject {
                    TeamSummary(teamID: "demo2", name: "Klant X", path: "/tmp", available: true, canWrite: false,
                                fonts: [font("Brand Serif", "Regular", team: true)], memberNames: ["MacBook", "Klant X"])]
         initialTab = ProcessInfo.processInfo.environment["TYPESETTER_DEMO_TAB"]
+        // De demofonts staan niet op de test-Mac; systeemfonts vallen in voor het voorbeeld.
+        FontPreview.demoStandIns = ["Aeonik": "AvenirNext-Regular", "Abril Fatface": "Didot-Bold", "Adyen Mono": "Menlo-Regular",
+                                    "Archivo ExtraCondensed": "Futura-CondensedMedium", "Aktiv Grotesk Trial": "HelveticaNeue",
+                                    "Brand Sans": "GillSans", "Brand Display": "Copperplate-Bold", "Brand Serif": "Baskerville",
+                                    "Abel Display": "Rockwell-Regular"]
         r.localFonts = teamFonts
             + ["Thin", "Light", "Regular", "SemiBold", "Bold", "ExtraBold"].map { font("Archivo ExtraCondensed", $0) }
             + [font("Abril Fatface", "Regular")]
