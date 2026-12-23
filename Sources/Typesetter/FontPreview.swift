@@ -2,6 +2,7 @@
 import AppKit
 import CoreText
 import SwiftUI
+import TypesetterCore
 
 /// Voorbeeld in de lijst: de naam van een font, gezet in dat font zelf.
 enum FontPreview {
