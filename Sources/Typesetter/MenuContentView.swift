@@ -31,7 +31,13 @@ struct MenuContentView: View {
         }
         .padding(12)
         .frame(width: 380, height: 520)
-        .onAppear { if coordinator.initialTab == "team" { tab = .team } }
+        .onAppear {
+            switch coordinator.initialTab {
+            case "team": tab = .team
+            case "settings": tab = .settings
+            default: break
+            }
+        }
     }
 
     // MARK: Kop

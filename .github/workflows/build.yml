@@ -4,7 +4,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'wip-*']
   workflow_dispatch:
 
 permissions:
@@ -78,8 +78,20 @@ jobs:
           sleep 8
           screencapture -x team-demo.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-follower-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x follower-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 TYPESETTER_DEMO_TAB=settings build/Typesetter.app/Contents/MacOS/Typesetter > demo-settings-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x settings-demo.png
+          kill $PID || true
 
       - name: Publish release
+        # Alleen vanaf main; een wip-branch bouwt en test alleen.
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -102,6 +114,7 @@ jobs:
           cd "$RUNNER_TEMP/logs"
           printf 'commit: %s\nrun: %s\nstatus: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$STATUS" > status.txt
           git init -q
+          printf 'branch: %s\n' "$GITHUB_REF_NAME" >> status.txt
           git checkout -q -b ci-logs
           git add -A
           git -c user.name="Typesetter CI" -c user.email="ci@users.noreply.github.com" commit -qm "Logs van build ${GITHUB_RUN_NUMBER} (${STATUS})"
