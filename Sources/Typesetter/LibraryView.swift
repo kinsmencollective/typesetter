@@ -157,6 +157,7 @@ struct LibraryView: View {
                 .tracking(-0.6)
                 .foregroundStyle(KColor.ink)
                 .lineLimit(1)
+                .layoutPriority(1)
             KCountPill(text: countText(families))
             let keys = families.flatMap(\.managedKeys)
             if !keys.isEmpty && filter.scope != .all {
@@ -178,7 +179,7 @@ struct LibraryView: View {
                     : L10n.t("Vergelijk (\(compare.ids.count))", "Compare (\(compare.ids.count))")),
                 (LibraryMode.glyphs, L10n.t("Tekens", "Characters")),
             ], height: 36)
-            .frame(width: 340)
+            .frame(minWidth: 280, maxWidth: 340)
         }
     }
 
@@ -749,20 +750,20 @@ struct LibraryFamilyRow: View {
                     Color.clear.frame(width: 20, height: 20)
                 }
                 Text(family.name).font(KFont.body(15, weight: 600)).foregroundStyle(KColor.ink).lineLimit(1)
-                    .layoutPriority(1)
+                    .frame(minWidth: 60, alignment: .leading)
+                    .layoutPriority(2)
                 Text(family.fonts.count == 1 ? family.fonts[0].style
                      : L10n.t("\(family.fonts.count) stijlen", "\(family.fonts.count) styles"))
                     .kText(.small, KColor.inkMuted)
                     .lineLimit(1)
+                    .layoutPriority(1)
                 Spacer(minLength: 8)
-                ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
-                if let client = family.fonts.compactMap(\.client).first {
-                    SourcePill(text: client, tone: .success, icon: "folder.fill")
-                } else if let team = family.fonts.flatMap(\.teamIDs).first {
-                    SourcePill(text: coordinator.teamName(team), tone: .success, icon: "person.2.fill")
+                // Labels alleen als er plek is.
+                ViewThatFits(in: .horizontal) {
+                    pills(all: true)
+                    pills(all: false)
+                    EmptyView()
                 }
-                if family.fonts.contains(where: \.variable) { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
-                if !active { SourcePill(text: L10n.t("Uit", "Off"), tone: .outline, icon: "moon.fill") }
                 CompareToggle(isOn: compare.contains(representative.id), disabled: compare.isFull) {
                     compare.toggle(representative.id)
                 }
@@ -782,6 +783,22 @@ struct LibraryFamilyRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { selected = representative }
+    }
+    /// Bron, klant of team, en "Variabel". Zonder `all` alleen de klant of het team.
+    private func pills(all: Bool) -> some View {
+        HStack(spacing: 6) {
+            if all {
+                ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
+            }
+            if let client = family.fonts.compactMap(\.client).first {
+                SourcePill(text: client, tone: .success, icon: "folder.fill")
+            } else if let team = family.fonts.flatMap(\.teamIDs).first {
+                SourcePill(text: coordinator.teamName(team), tone: .success, icon: "person.2.fill")
+            } else if !all {
+                ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
+            }
+            if all && family.fonts.contains(where: \.variable) { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+        }
     }
 }
 
