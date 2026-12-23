@@ -637,8 +637,12 @@ struct SpecimenText: View {
         } else {
             HStack(spacing: 6) {
                 Text(text).font(KFont.body(min(size, 20))).foregroundStyle(KColor.inkMuted).lineLimit(1)
-                Text(L10n.t("(geen voorbeeld: tekens ontbreken)", "(no preview: characters missing)"))
+                Text(L10n.t("geen voorbeeld", "no preview"))
                     .kText(.caption, KColor.inkMuted)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help(L10n.t("Dit font heeft de tekens van deze tekst niet. Typ een tekst in zijn eigen schrift.",
+                                 "This font doesn't have the characters of this text. Type text in its own script."))
             }
         }
     }
@@ -676,6 +680,7 @@ struct LibraryFamilyRow: View {
                 SpecimenText(text: sample.isEmpty ? family.name : sample, font: representative, size: size)
                     .padding(.leading, 28)
             }
+            .layoutPriority(1)
             Spacer(minLength: 8)
             HStack(spacing: 6) {
                 ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
