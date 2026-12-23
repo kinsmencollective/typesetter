@@ -200,6 +200,60 @@ public final class SyncEngine {
         return removed
     }
 
+    // MARK: Exporteren
+
+    /// Kopieert de originele bestanden van fonts naar een map, met hun eigen bestandsnaam.
+    ///
+    /// Eerst uit de Fonts-map van deze Mac; staat een font daar niet (bijvoorbeeld een teamfont met
+    /// "Niet syncen"), dan uit een teambibliotheek. Bestaat een naam al in de map, dan krijgt de kopie
+    /// er een nummer bij. Fonts die nergens te vinden zijn, staan in `missing`.
+    public func export(_ keys: [String], to folder: URL) throws -> ExportResult {
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let local = scanner.scan(config.fontsDirectory).fonts
+        var teamCache: [TeamSnapshot]?
+        var result = ExportResult()
+        for key in orderedUnique(keys) {
+            if let font = local[key] {
+                let target = uniqueURL(in: folder, fileName: font.fileName)
+                try fm.copyItem(at: font.url, to: target)
+                result.files.append(target)
+                continue
+            }
+            if teamCache == nil { teamCache = loadState().teams.map(snapshot(of:)).filter(\.available) }
+            let fromTeam = (teamCache ?? []).lazy.compactMap { team -> (LibraryStore, LibraryRecord)? in
+                guard let record = team.winners[key], record.present,
+                      team.store.status(ofStored: record.storedName) == .available else { return nil }
+                return (team.store, record)
+            }.first
+            if let (store, record) = fromTeam, let data = try? store.readStored(record.storedName),
+               Hashing.sha256Hex(data) == record.sha256 {
+                let target = uniqueURL(in: folder, fileName: record.fileName)
+                try data.write(to: target)
+                result.files.append(target)
+            } else {
+                result.missing.append(key)
+            }
+        }
+        return result
+    }
+
+    private func orderedUnique(_ keys: [String]) -> [String] {
+        var seen = Set<String>()
+        return keys.filter { seen.insert($0).inserted }
+    }
+
+    private func uniqueURL(in folder: URL, fileName: String) -> URL {
+        let base = (fileName as NSString).deletingPathExtension
+        let ext = (fileName as NSString).pathExtension
+        var candidate = folder.appendingPathComponent(fileName)
+        var n = 2
+        while fm.fileExists(atPath: candidate.path) {
+            candidate = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)")
+            n += 1
+        }
+        return candidate
+    }
+
     // MARK: Teams
 
     private func teamStore(_ teamID: String) throws -> (TeamMembership, LibraryStore) {
@@ -662,6 +716,7 @@ public final class SyncEngine {
             }
         }
         report.collectionCount = collections.values.filter(\.present).count
+        report.collections = Dictionary(uniqueKeysWithValues: collections.values.filter(\.present).map { ($0.name, $0.members) })
 
         // 4. Prullenbak: oude items vergeten.
         let cutoff = now.adding(seconds: -config.trashRetention)

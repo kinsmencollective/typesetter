@@ -48,6 +48,15 @@ Standaard voegt Typesetter samen: alle Macs zijn gelijk. Wil je dat één Mac be
 
 Terug naar samenvoegen: **Instellingen → Sync-modus → Samenvoegen…**. Fonts die "alleen lokaal" waren, gaan dan alsnog naar je andere Macs.
 
+## Exporteren
+
+Wil je fonts naar iemand sturen? Klik onder **Fonts** of **Team** met rechts op een font of familie en kies
+**Exporteer…** (naar een map) of **Exporteer als zip…**. Een collectie exporteer je met de knop naast het zoekveld.
+
+Je krijgt de originele bestanden met hun eigen namen. Een familie of collectie komt in een map met die naam.
+Systeemfonts van macOS (bijvoorbeeld in de collectie "Modern") gaan niet mee; Typesetter zegt welke zijn overgeslagen.
+Let op de licentie van de fonts als je ze doorstuurt.
+
 ## Teambibliotheek
 
 Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, komen bij iedereen in het team.

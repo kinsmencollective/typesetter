@@ -235,6 +235,7 @@ struct TeamFamilyRow: View {
         }
         .kRow()
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
+        .contextMenu { ExportMenuItems(keys: group.fonts.map(\.key), name: group.name) }
     }
 }
 
@@ -263,6 +264,7 @@ struct TeamFontRow: View {
         .padding(.leading, inFamily ? 40 : 26)
         .kRow()
         .opacity(font.excluded ? 0.6 : 1)
+        .contextMenu { ExportMenuItems(keys: [font.key], name: font.displayName) }
     }
 
     private var details: String {

@@ -339,6 +339,8 @@ public struct SyncReport: Equatable, Sendable {
     public var collectionsChanged: [String] = []
     /// Aantal gesyncte collecties.
     public var collectionCount = 0
+    /// De gesyncte collecties op deze Mac: naam → leden.
+    public var collections: [String: [String]] = [:]
     /// De sync-modus (`nil`: samenvoegen).
     public var mode: SyncMode?
     /// Deze Mac is de hoofd-Mac.

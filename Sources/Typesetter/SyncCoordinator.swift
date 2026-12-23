@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import UniformTypeIdentifiers
 import SwiftUI
 import TypesetterCore
 
@@ -21,6 +22,8 @@ actor SyncWorker {
         try engine.shareFiles(urls, withTeam: teamID)
     }
     func remove(_ keys: [String], teamID: String) throws { try engine.remove(keys, fromTeam: teamID) }
+
+    func export(_ keys: [String], to folder: URL) throws -> ExportResult { try engine.export(keys, to: folder) }
 
     func makePrimary() throws { try engine.makePrimary() }
     func useMergeMode() throws { try engine.useMergeMode() }
@@ -245,6 +248,7 @@ final class SyncCoordinator: ObservableObject {
             phase = .idle
             FontCollections.update(for: r.teams)
             runTestHookShareAll(r)
+            runTestHookExport(r)
             if notificationsEnabled, let summary = L10n.summary(r) {
                 let names = L10n.names(r.installed + r.replaced + r.removed)
                 Notifier.post(title: "Typesetter", body: names.isEmpty ? summary : "\(summary): \(names)")
@@ -349,6 +353,150 @@ final class SyncCoordinator: ObservableObject {
         }
     }
 
+    // MARK: Exporteren
+
+    /// De gesyncte collecties, op naam gesorteerd, met de fonts op deze Mac die erbij horen.
+    var exportableCollections: [(name: String, keys: [String], unmatched: [String])] {
+        let fonts = localFonts
+        return (report?.collections ?? [:]).keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { name in
+            let match = CollectionMatcher.match(report?.collections[name] ?? [], in: fonts)
+            return (name, match.keys, match.unmatched)
+        }
+    }
+
+    func exportCollection(_ name: String, asZip: Bool) {
+        guard let collection = exportableCollections.first(where: { $0.name == name }) else { return }
+        export(collection.keys, name: name, asZip: asZip, skipped: collection.unmatched.map(CollectionMatcher.displayName(of:)))
+    }
+
+    /// Exporteert de originele fontbestanden naar een map die je kiest, of als zip-bestand.
+    /// - Parameters:
+    ///   - name: naam van het font, de familie of de collectie. Bij meer dan één bestand komt alles in een map met die naam.
+    ///   - skipped: leden van een collectie die niet op deze Mac staan (meestal systeemfonts).
+    func export(_ keys: [String], name: String, asZip: Bool, skipped: [String] = []) {
+        guard let worker else { return }
+        guard !keys.isEmpty else {
+            message = L10n.t("\(name) heeft geen fonts op deze Mac die je kunt exporteren. Systeemfonts van macOS gaan niet mee.",
+                             "\(name) has no fonts on this Mac that can be exported. macOS system fonts aren't included.")
+            return
+        }
+        let safeName = Self.fileSafe(name)
+        NSApp.activate()
+        let destination: URL
+        if asZip {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "\(safeName).zip"
+            panel.allowedContentTypes = [.zip]
+            panel.canCreateDirectories = true
+            panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
+            panel.message = L10n.t("Waar wil je het zip-bestand bewaren?", "Where do you want to save the zip file?")
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            destination = url
+        } else {
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.canCreateDirectories = true
+            panel.allowsMultipleSelection = false
+            panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
+            panel.prompt = L10n.t("Exporteer", "Export")
+            panel.message = keys.count == 1
+                ? L10n.t("Kies de map waarin het fontbestand komt.", "Choose the folder for the font file.")
+                : L10n.t("Kies een map. Typesetter maakt daarin een map \"\(safeName)\" met de fontbestanden.",
+                         "Choose a folder. Typesetter creates a folder \"\(safeName)\" in it with the font files.")
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            destination = url
+        }
+
+        Task {
+            do {
+                let fm = FileManager.default
+                let result: ExportResult
+                var shown: [URL]
+                if asZip {
+                    let temp = fm.temporaryDirectory.appendingPathComponent("typesetter-export-\(UUID().uuidString)")
+                    defer { try? fm.removeItem(at: temp) }
+                    let folder = temp.appendingPathComponent(safeName)
+                    result = try await worker.export(keys, to: folder)
+                    if !result.files.isEmpty {
+                        try? fm.removeItem(at: destination)
+                        try Self.zip(folder, to: destination)
+                    }
+                    shown = [destination]
+                } else {
+                    let folder = keys.count == 1 ? destination : Self.uniqueFolder(in: destination, name: safeName)
+                    result = try await worker.export(keys, to: folder)
+                    shown = keys.count == 1 ? result.files : [folder]
+                }
+                guard !result.files.isEmpty else {
+                    message = L10n.t("Er is niets geëxporteerd: de fontbestanden zijn niet gevonden.",
+                                     "Nothing was exported: the font files weren't found.")
+                    return
+                }
+                var text = L10n.t("\(L10n.fonts(result.files.count)) geëxporteerd.", "Exported \(L10n.fonts(result.files.count)).")
+                let notFound = skipped + result.missing
+                if !notFound.isEmpty {
+                    text += L10n.t(" Niet meegenomen (systeemfont of niet op deze Mac): \(L10n.names(notFound)).",
+                                   " Not included (system font or not on this Mac): \(L10n.names(notFound)).")
+                }
+                message = text
+                SyncLog.write("export: \(result.files.count) bestanden naar \(destination.path)")
+                if !shown.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(shown) }
+            } catch {
+                message = L10n.t("Exporteren lukte niet: \(error.localizedDescription)", "Export failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Alleen voor de automatische test op GitHub: alle fonts op deze Mac als zip exporteren, zonder vensters.
+    private var didExportForTest = false
+
+    private func runTestHookExport(_ r: SyncReport) {
+        guard let path = ProcessInfo.processInfo.environment["TYPESETTER_E2E_EXPORT"], !didExportForTest,
+              let worker, !r.localFonts.isEmpty else { return }
+        didExportForTest = true
+        Task {
+            let temp = FileManager.default.temporaryDirectory.appendingPathComponent("typesetter-e2e-\(UUID().uuidString)/E2E Export")
+            do {
+                let result = try await worker.export(r.localFonts.map(\.key), to: temp)
+                try Self.zip(temp, to: URL(fileURLWithPath: path))
+                SyncLog.write("e2e-export: \(result.files.count) bestanden, \(result.missing.count) niet gevonden")
+            } catch {
+                SyncLog.write("e2e-export mislukt: \(error)")
+            }
+        }
+    }
+
+    /// Geen tekens die in een bestandsnaam niet mogen.
+    private static func fileSafe(_ name: String) -> String {
+        let cleaned = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? "Fonts" : cleaned
+    }
+
+    private static func uniqueFolder(in parent: URL, name: String) -> URL {
+        var candidate = parent.appendingPathComponent(name, isDirectory: true)
+        var n = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = parent.appendingPathComponent("\(name) \(n)", isDirectory: true)
+            n += 1
+        }
+        return candidate
+    }
+
+    /// Maakt een zip zoals de Finder dat doet ("Comprimeer").
+    private static func zip(_ folder: URL, to destination: URL) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        process.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent", folder.path, destination.path]
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw NSError(domain: "Typesetter", code: Int(process.terminationStatus),
+                          userInfo: [NSLocalizedDescriptionKey: L10n.t("het zip-bestand kon niet worden gemaakt", "the zip file couldn't be created")])
+        }
+    }
+
     // MARK: Hoofd-Mac
 
     var mode: SyncMode? { report?.mode }
@@ -445,7 +593,8 @@ final class SyncCoordinator: ObservableObject {
             r.localFonts = extra + r.localFonts
             r.localOnly = extra.map(\.displayName)
         }
-        r.collectionCount = 4
+        r.collectionCount = 2
+        r.collections = ["Huisstijl": ["family:Aeonik", "family:Brand Sans"], "Modern": ["family:Futura", "family:Optima"]]
         r.libraryCount = 14
         r.deviceNames = ["MacBook", "Mac mini"]
         report = r

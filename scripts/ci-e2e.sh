@@ -169,6 +169,20 @@ PY
 wait_for "manifest van Mac B zegt: collectie verwijderd" collection_deleted "$B_ID"
 stop_app
 
+echo "== Exporteren als zip"
+rm -rf "$SUPPORT"
+EXPORT="$RUNNER_TEMP/e2e-export.zip"
+rm -f "$EXPORT"
+cp "$SRC" "$FONTS/E2E-Export.ttf"
+start_app e2e-export.log TYPESETTER_E2E_EXPORT="$EXPORT"
+wait_for "zip-bestand is gemaakt" test -s "$EXPORT"
+stop_app
+unzip -l "$EXPORT" | tee -a "$LOGS/e2e-export.log"
+if unzip -l "$EXPORT" | grep -q "E2E Export/E2E-Export.ttf"; then echo "✓ zip bevat het font met zijn eigen naam in een map"; else echo "✗ font niet in de zip"; exit 1; fi
+mkdir -p "$RUNNER_TEMP/unzip" && unzip -oq "$EXPORT" -d "$RUNNER_TEMP/unzip"
+cmp "$RUNNER_TEMP/unzip/E2E Export/E2E-Export.ttf" "$FONTS/E2E-Export.ttf"
+echo "✓ inhoud is gelijk aan het origineel"
+
 echo "== Logboek"
 grep -q "ronde klaar" "$HOME/Library/Logs/Typesetter.log" && echo "✓ logboek bevat afgeronde rondes"
 cp "$HOME/Library/Logs/Typesetter.log" "$LOGS/Typesetter-app.log" || true

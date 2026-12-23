@@ -171,7 +171,10 @@ struct FontsTab: View {
     var body: some View {
         let groups = self.groups
         VStack(alignment: .leading, spacing: 10) {
-            KSearchField(placeholder: L10n.t("Zoeken", "Search"), text: $search)
+            HStack(spacing: 8) {
+                KSearchField(placeholder: L10n.t("Zoeken", "Search"), text: $search)
+                CollectionExportMenu()
+            }
 
             Text(countsText)
                 .kText(.caption, KColor.inkMuted)
@@ -276,6 +279,8 @@ struct FamilyRow: View {
         .opacity(group.syncedCount == 0 ? 0.6 : 1)
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
         .contextMenu {
+            ExportMenuItems(keys: group.fonts.map(\.key), name: group.name)
+            Divider()
             TeamMenuItems(keys: group.fonts.map(\.key),
                           inTeams: group.fonts.dropFirst().reduce(Set(group.fonts.first?.teamIDs ?? [])) { $0.intersection($1.teamIDs) },
                           displayName: group.name)
@@ -328,6 +333,8 @@ struct FontRow: View {
         .kRow()
         .opacity(font.excluded ? 0.6 : 1)
         .contextMenu {
+            ExportMenuItems(keys: [font.key], name: font.displayName)
+            Divider()
             TeamMenuItems(keys: [font.key], inTeams: Set(font.teamIDs), displayName: font.displayName)
         }
     }
@@ -339,6 +346,57 @@ struct FontRow: View {
         if font.localOnly { parts.append(L10n.t("alleen lokaal", "this Mac only")) }
         parts += font.teamIDs.map { coordinator.teamName($0) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Rechtsklik-menu: exporteren naar een map of als zip.
+struct ExportMenuItems: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let keys: [String]
+    let name: String
+
+    var body: some View {
+        Button(L10n.t("Exporteer…", "Export…")) { coordinator.export(keys, name: name, asZip: false) }
+        Button(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.export(keys, name: name, asZip: true) }
+    }
+}
+
+/// Knop naast het zoekveld: collecties exporteren.
+struct CollectionExportMenu: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+
+    var body: some View {
+        let collections = coordinator.exportableCollections
+        Menu {
+            if collections.isEmpty {
+                Text(L10n.t("Geen collecties", "No collections"))
+            } else {
+                Section(L10n.t("Collectie exporteren", "Export collection")) {
+                    ForEach(collections, id: \.name) { collection in
+                        Menu("\(collection.name) (\(collection.keys.count))") {
+                            Button(L10n.t("Naar een map…", "To a folder…")) { coordinator.exportCollection(collection.name, asZip: false) }
+                            Button(L10n.t("Als zip…", "As zip…")) { coordinator.exportCollection(collection.name, asZip: true) }
+                        }
+                        .disabled(collection.keys.isEmpty)
+                    }
+                }
+            }
+            Divider()
+            Text(L10n.t("Een font of familie exporteren: klik er met rechts op.", "To export a font or family, right-click it."))
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(KColor.ink)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(KColor.card))
+                .overlay(Circle().strokeBorder(KColor.line, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L10n.t("Exporteren", "Export"))
     }
 }
 
