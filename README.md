@@ -91,7 +91,7 @@ twee poppetjes bij een font of familie en kies **Deel met …**.
 - Per klant kun je in één keer exporteren, syncen aan of uit zetten (alleen op jouw Mac), hernoemen, of de klant uit het
   team halen.
 - Klantmappen bestaan alleen in Typesetter: in de iCloud-map staan de fonts gewoon in `Fonts/`. Een nieuwe klant
-  zonder fonts zie je alleen op je eigen Mac, tot je er fonts in zet.
+  zonder fonts zie je alleen op je eigen Mac, tot je er fonts in zet; hij blijft bewaard, ook na een update.
 - Iedereen in het team heeft Typesetter 0.5 of nieuwer nodig om de klantmappen te zien.
 
 **Regels:**

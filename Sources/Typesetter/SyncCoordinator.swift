@@ -703,8 +703,12 @@ final class SyncCoordinator: ObservableObject {
 
     // MARK: Klanten in een team
 
-    /// Klanten die je net hebt aangemaakt en waar nog geen fonts in zitten (alleen op deze Mac, tot er iets in staat).
-    @Published private var newClients: [String: [String]] = [:]
+    /// Klanten die je hebt aangemaakt en waar nog geen fonts in zitten (alleen op deze Mac, tot er iets in staat).
+    /// Bewaard in de voorkeuren, zodat ze een herstart of update overleven.
+    @Published private var newClients: [String: [String]] =
+        UserDefaults.standard.dictionary(forKey: "emptyClients") as? [String: [String]] ?? [:] {
+        didSet { UserDefaults.standard.set(newClients, forKey: "emptyClients") }
+    }
 
     /// Alle klanten in een team, op naam.
     func clientNames(in team: TeamSummary) -> [String] {
