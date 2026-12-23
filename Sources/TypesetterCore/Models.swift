@@ -262,6 +262,11 @@ public struct ClientGroup: Identifiable, Equatable, Sendable {
     public var name: String?
     public var fonts: [FontSummary]
 
+    public init(name: String?, fonts: [FontSummary]) {
+        self.name = name
+        self.fonts = fonts
+    }
+
     /// Klanten op naam, fonts zonder klant achteraan.
     public static func group(_ fonts: [FontSummary]) -> [ClientGroup] {
         var byClient: [String: [FontSummary]] = [:]
