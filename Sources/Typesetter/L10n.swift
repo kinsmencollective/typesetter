@@ -30,6 +30,9 @@ enum L10n {
 
     static func describe(_ problem: SyncProblem) -> String {
         switch problem {
+        case .primaryUnavailable(let name):
+            return t("De gegevens van hoofd-Mac \(name) zijn nog niet binnen; je fonts blijven zoals ze zijn",
+                     "Data from main Mac \(name) hasn't arrived yet; your fonts stay as they are")
         case .teamUnavailable(let name):
             return t("De map van team \(name) is niet bereikbaar", "Team \(name)'s folder can't be reached")
         case .unreadableFont(let name):
@@ -44,9 +47,15 @@ enum L10n {
     }
 
     static func describe(_ error: Error) -> String {
-        if let e = error as? SyncError, e == .fontsFolderLooksEmpty {
-            return t("Je Fonts-map lijkt ineens leeg. Uit voorzorg is er niets gesynct.",
-                     "Your Fonts folder suddenly looks empty. To be safe, nothing was synced.")
+        if let e = error as? SyncError {
+            switch e {
+            case .fontsFolderLooksEmpty:
+                return t("Je Fonts-map lijkt ineens leeg. Uit voorzorg is er niets gesynct.",
+                         "Your Fonts folder suddenly looks empty. To be safe, nothing was synced.")
+            case .primaryUnavailable(let name):
+                return t("De gegevens van hoofd-Mac \(name) zijn nog niet op deze Mac. Probeer het zo nog eens.",
+                         "Data from main Mac \(name) isn't on this Mac yet. Try again shortly.")
+            }
         }
         if let e = error as? TeamError {
             switch e {
@@ -79,6 +88,11 @@ enum L10n {
         if !r.installed.isEmpty { parts.append(t("\(fonts(r.installed.count)) geïnstalleerd", "\(fonts(r.installed.count)) installed")) }
         if !r.replaced.isEmpty { parts.append(t("\(fonts(r.replaced.count)) bijgewerkt", "\(fonts(r.replaced.count)) updated")) }
         if !r.removed.isEmpty { parts.append(t("\(fonts(r.removed.count)) verwijderd", "\(fonts(r.removed.count)) removed")) }
+        if !r.collectionsChanged.isEmpty {
+            parts.append(r.collectionsChanged.count == 1
+                         ? t("collectie \(r.collectionsChanged[0]) bijgewerkt", "collection \(r.collectionsChanged[0]) updated")
+                         : t("\(r.collectionsChanged.count) collecties bijgewerkt", "\(r.collectionsChanged.count) collections updated"))
+        }
         guard !parts.isEmpty else { return nil }
         let joined = parts.joined(separator: ", ")
         return joined.prefix(1).uppercased() + joined.dropFirst()

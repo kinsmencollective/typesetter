@@ -22,8 +22,18 @@ final class SyncEngineTests: XCTestCase {
         var names: [String] = []
     }
 
+    /// Font Book-collecties in het geheugen.
+    final class MemoryCollections: FontCollectionStore, @unchecked Sendable {
+        var items: [String: [String]] = [:]
+        var readable = true
+        func readCollections() -> [String: [String]]? { readable ? items : nil }
+        func writeCollection(_ name: String, members: [String]) throws { items[name] = members }
+        func deleteCollection(_ name: String) throws { items[name] = nil }
+    }
+
     final class Mac {
         let name: String
+        let collections = MemoryCollections()
         let fonts: URL
         let engine: SyncEngine
         let trashLog = TrashLog()
@@ -43,7 +53,7 @@ final class SyncEngineTests: XCTestCase {
             engine = SyncEngine(config: config, clock: { [unowned world] in world.now }, moveToTrash: { url in
                 log.names.append(url.lastPathComponent)
                 try FileManager.default.removeItem(at: url)
-            })
+            }, collections: collections)
         }
 
         func add(_ file: String, _ data: Data) throws {

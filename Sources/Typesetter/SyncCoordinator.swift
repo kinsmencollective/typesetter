@@ -21,6 +21,10 @@ actor SyncWorker {
         try engine.shareFiles(urls, withTeam: teamID)
     }
     func remove(_ keys: [String], teamID: String) throws { try engine.remove(keys, fromTeam: teamID) }
+
+    func makePrimary() throws { try engine.makePrimary() }
+    func useMergeMode() throws { try engine.useMergeMode() }
+    func removeLocalOnlyFonts(_ keys: [String]) throws -> [String] { try engine.removeLocalOnlyFonts(keys) }
 }
 
 /// Bepaalt wanneer er gesynct wordt en houdt bij wat de app laat zien.
@@ -63,6 +67,14 @@ final class SyncCoordinator: ObservableObject {
         didSet { defaults.set(notificationsEnabled, forKey: Keys.notifications) }
     }
 
+    /// Je eigen Font Book-collecties meesyncen.
+    @Published var syncCollections: Bool {
+        didSet {
+            defaults.set(syncCollections, forKey: FontBookCollections.enabledKey)
+            if syncCollections { syncNow(manual: true) }
+        }
+    }
+
     let deviceName = DeviceIdentity.name
 
     private let defaults = UserDefaults.standard
@@ -80,9 +92,10 @@ final class SyncCoordinator: ObservableObject {
 
     init() {
         let stored = UserDefaults.standard
-        stored.register(defaults: [Keys.paused: false, Keys.notifications: true])
+        stored.register(defaults: [Keys.paused: false, Keys.notifications: true, FontBookCollections.enabledKey: true])
         _paused = Published(initialValue: stored.bool(forKey: Keys.paused))
         _notificationsEnabled = Published(initialValue: stored.bool(forKey: Keys.notifications))
+        _syncCollections = Published(initialValue: stored.bool(forKey: FontBookCollections.enabledKey))
     }
 
     // MARK: Wat de app laat zien
@@ -119,7 +132,8 @@ final class SyncCoordinator: ObservableObject {
             },
             requestDownload: { url in
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
-            })
+            },
+            collections: FontBookCollections())
         let worker = SyncWorker(engine: engine)
         self.worker = worker
 
@@ -230,7 +244,7 @@ final class SyncCoordinator: ObservableObject {
             runTestHookShareAll(r)
             if notificationsEnabled, let summary = L10n.summary(r) {
                 let names = L10n.names(r.installed + r.replaced + r.removed)
-                Notifier.post(title: "Typesetter", body: "\(summary): \(names)")
+                Notifier.post(title: "Typesetter", body: names.isEmpty ? summary : "\(summary): \(names)")
             }
             // Bestandsfouten altijd melden, maar dezelfde niet elke ronde opnieuw.
             let fileErrors = r.problems.filter { if case .fileError = $0 { return true } else { return false } }
@@ -278,7 +292,8 @@ final class SyncCoordinator: ObservableObject {
         try? FileManager.default.createDirectory(at: Paths.fonts, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: devices, withIntermediateDirectories: true)
 
-        for url in [Paths.fonts, devices] {
+        try? FileManager.default.createDirectory(at: FontBookCollections.folder, withIntermediateDirectories: true)
+        for url in [Paths.fonts, devices, FontBookCollections.folder] {
             if let watcher = FolderWatcher(url: url, onChange: { [weak self] in
                 Task { @MainActor in self?.folderChanged() }
             }) {
@@ -329,6 +344,66 @@ final class SyncCoordinator: ObservableObject {
         }
     }
 
+    // MARK: Hoofd-Mac
+
+    var mode: SyncMode? { report?.mode }
+    var isPrimary: Bool { report?.isPrimary ?? false }
+    var isFollower: Bool { report?.isFollower ?? false }
+    var localOnlyFonts: [FontSummary] { localFonts.filter(\.localOnly) }
+
+    func makePrimary() {
+        guard let worker else { return }
+        guard confirm(L10n.t("\(deviceName) de hoofd-Mac maken?", "Make \(deviceName) the main Mac?"),
+                      L10n.t("Je andere Macs krijgen dan precies de fonts en collecties van deze Mac. Wat je op een andere Mac weggooit komt terug; wat je daar extra installeert blijft staan als 'alleen lokaal'.",
+                             "Your other Macs then get exactly this Mac's fonts and collections. Anything you delete on another Mac comes back; anything extra you install there stays as 'this Mac only'."),
+                      button: L10n.t("Maak hoofd-Mac", "Make main Mac")) else { return }
+        Task {
+            do {
+                try await worker.makePrimary()
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    func useMergeMode() {
+        guard let worker else { return }
+        guard confirm(L10n.t("Terug naar samenvoegen?", "Go back to merging?"),
+                      L10n.t("Alle Macs delen dan weer alles met elkaar. Fonts die nu 'alleen lokaal' zijn, gaan dan ook naar je andere Macs.",
+                             "All Macs share everything with each other again. Fonts that are 'this Mac only' now will also go to your other Macs."),
+                      button: L10n.t("Samenvoegen", "Merge")) else { return }
+        Task {
+            do {
+                try await worker.useMergeMode()
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
+    /// Haalt de fonts weg die alleen op deze (volgende) Mac staan.
+    func removeLocalOnlyFonts() {
+        guard let worker else { return }
+        let fonts = localOnlyFonts
+        guard !fonts.isEmpty else { return }
+        let primary = mode?.primaryName ?? L10n.t("de hoofd-Mac", "the main Mac")
+        guard confirm(L10n.t("\(L10n.fonts(fonts.count)) opruimen?", "Clean up \(L10n.fonts(fonts.count))?"),
+                      L10n.t("Deze fonts staan niet op \(primary) en gaan van deze Mac af (naar de Prullenmand): \(L10n.names(fonts.map(\.displayName), limit: 5)).",
+                             "These fonts aren't on \(primary) and will be removed from this Mac (to the Trash): \(L10n.names(fonts.map(\.displayName), limit: 5))."),
+                      button: L10n.t("Opschonen", "Clean up")) else { return }
+        Task {
+            do {
+                let removed = try await worker.removeLocalOnlyFonts(fonts.map(\.key))
+                message = L10n.t("\(L10n.fonts(removed.count)) opgeruimd.", "Cleaned up \(L10n.fonts(removed.count)).")
+                syncNow(manual: true)
+            } catch {
+                message = L10n.describe(error)
+            }
+        }
+    }
+
     // MARK: Demo (alleen voor schermafbeeldingen in de automatische test)
 
     /// Families die in de lijst open staan als die verschijnt.
@@ -348,13 +423,24 @@ final class SyncCoordinator: ObservableObject {
             + ["Regular", "Bold"].map { font("Brand Sans", $0, team: true) }
             + [font("Brand Display", "Black", team: true)]
         r.teams = [TeamSummary(teamID: "demo", name: "Studio", path: "/tmp", available: true, canWrite: true,
-                               fonts: teamFonts, memberNames: ["Mac mini", "MacBook", "Studio iMac"])]
+                               fonts: teamFonts, memberNames: ["Mac mini", "MacBook", "Studio iMac"]),
+                   TeamSummary(teamID: "demo2", name: "Klant X", path: "/tmp", available: true, canWrite: false,
+                               fonts: [font("Brand Serif", "Regular", team: true)], memberNames: ["MacBook", "Klant X"])]
         initialTab = ProcessInfo.processInfo.environment["TYPESETTER_DEMO_TAB"]
         r.localFonts = teamFonts
             + ["Thin", "Light", "Regular", "SemiBold", "Bold", "ExtraBold"].map { font("Archivo ExtraCondensed", $0) }
             + [font("Abril Fatface", "Regular")]
             + ["Regular", "Bold"].map { font("Aktiv Grotesk Trial", $0, excluded: true) }
             + ["Regular", "Medium"].map { font("Adyen Mono", $0, excluded: $0 == "Medium") }
+        if ProcessInfo.processInfo.environment["TYPESETTER_DEMO_FOLLOWER"] == "1" {
+            // Deze Mac volgt een hoofd-Mac; twee fonts staan alleen hier.
+            r.mode = SyncMode(kind: .primary, primaryDeviceID: "studio", primaryName: "Studio iMac", changedAt: Timestamp(Date()), changedBy: "Studio iMac")
+            var extra = ["Regular", "Italic"].map { font("Abel Display", $0) }
+            for i in extra.indices { extra[i].localOnly = true }
+            r.localFonts = extra + r.localFonts
+            r.localOnly = extra.map(\.displayName)
+        }
+        r.collectionCount = 4
         r.libraryCount = 14
         r.deviceNames = ["MacBook", "Mac mini"]
         report = r

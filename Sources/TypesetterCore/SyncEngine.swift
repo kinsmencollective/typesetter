@@ -27,6 +27,8 @@ public struct SyncConfiguration {
 public enum SyncError: Error, Equatable, Sendable {
     /// De Fonts-map lijkt leeg terwijl er eerder fonts in stonden.
     case fontsFolderLooksEmpty
+    /// De gegevens van de hoofd-Mac zijn (nog) niet op deze Mac.
+    case primaryUnavailable(name: String)
 }
 
 public enum TeamError: Error, Equatable, Sendable {
@@ -45,6 +47,15 @@ public enum TeamError: Error, Equatable, Sendable {
     case fileNotAvailable(name: String)
 }
 
+/// Toegang tot de Font Book-collecties van deze Mac (op macOS via `NSFontCollection`).
+public protocol FontCollectionStore: AnyObject {
+    /// Collecties die gesynct mogen worden: naam → leden ("name:<PostScript-naam>" of "family:<familie>").
+    /// `nil` als ze nu niet te lezen zijn: dan slaat de sync collecties deze ronde over.
+    func readCollections() -> [String: [String]]?
+    func writeCollection(_ name: String, members: [String]) throws
+    func deleteCollection(_ name: String) throws
+}
+
 /// Eén sync-ronde: kijk wat er op deze Mac veranderd is, vergelijk met de andere Macs en de teams,
 /// en breng deze Mac en de bibliotheken in lijn.
 public final class SyncEngine {
@@ -55,6 +66,7 @@ public final class SyncEngine {
     private let clock: () -> Timestamp
     private let moveToTrash: @Sendable (URL) throws -> Void
     private let requestDownload: @Sendable (URL) -> Void
+    private let collectionStore: FontCollectionStore?
     private let fm = FileManager.default
 
     /// - Parameters:
@@ -63,11 +75,13 @@ public final class SyncEngine {
     public init(config: SyncConfiguration,
                 clock: @escaping () -> Timestamp = Timestamp.now,
                 moveToTrash: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) },
-                requestDownload: @escaping @Sendable (URL) -> Void = { _ in }) {
+                requestDownload: @escaping @Sendable (URL) -> Void = { _ in },
+                collections: FontCollectionStore? = nil) {
         self.config = config
         self.clock = clock
         self.moveToTrash = moveToTrash
         self.requestDownload = requestDownload
+        collectionStore = collections
         store = LibraryStore(root: config.libraryRoot, requestDownload: requestDownload)
     }
 
@@ -79,7 +93,7 @@ public final class SyncEngine {
         return state
     }
 
-    private func save(_ state: LocalState) throws {
+    func save(_ state: LocalState) throws {
         try fm.createDirectory(at: config.stateFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(state).write(to: config.stateFile, options: .atomic)
     }
@@ -141,6 +155,47 @@ public final class SyncEngine {
         var state = loadState()
         state.trash.removeAll { $0.storedName == entry.storedName }
         try save(state)
+    }
+
+    // MARK: Sync-modus
+
+    /// Maakt deze Mac de hoofd-Mac: de andere Macs volgen hem vanaf nu.
+    public func makePrimary() throws {
+        var state = loadState()
+        state.mode = SyncMode(kind: .primary, primaryDeviceID: config.deviceID, primaryName: config.deviceName,
+                              changedAt: clock(), changedBy: config.deviceName)
+        try save(state)
+    }
+
+    /// Terug naar samenvoegen: alles van alle Macs komt overal.
+    public func useMergeMode() throws {
+        var state = loadState()
+        state.mode = SyncMode(kind: .merge, changedAt: clock(), changedBy: config.deviceName)
+        try save(state)
+    }
+
+    /// Op een Mac die een hoofd-Mac volgt: haalt fonts weg die de hoofd-Mac niet heeft (naar de Prullenmand).
+    /// Fonts die de hoofd-Mac wél heeft, of die uit een team komen, blijven altijd staan.
+    /// - Returns: de namen van de weggehaalde fonts.
+    @discardableResult
+    public func removeLocalOnlyFonts(_ keys: [String]) throws -> [String] {
+        let state = loadState()
+        guard let mode = state.mode, mode.kind == .primary, let primaryID = mode.primaryDeviceID,
+              primaryID != config.deviceID else { return [] }
+        guard let primary = store.readManifests().manifests.first(where: { $0.deviceID == primaryID }) else {
+            throw SyncError.primaryUnavailable(name: mode.primaryName ?? "?")
+        }
+        let teamFonts = Set(state.teams.flatMap { snapshot(of: $0).winners.filter { $0.value.present }.keys })
+        let scan = scanner.scan(config.fontsDirectory)
+        var removed: [String] = []
+        for key in Set(keys).sorted() {
+            guard let font = scan.fonts[key], !state.excluded.contains(key), primary.records[key]?.present != true,
+                  !teamFonts.contains(key), !state.teamKeys.values.contains(where: { $0[key] != nil }) else { continue }
+            try moveToTrash(font.url)
+            for extra in scan.duplicates[key] ?? [] { try moveToTrash(extra.url) }
+            removed.append(font.info.fullName)
+        }
+        return removed
     }
 
     // MARK: Teams
@@ -376,8 +431,31 @@ public final class SyncEngine {
         }
         var installedThisRound = Set<String>()
 
-        // 1. Wat is er op deze Mac veranderd sinds de vorige ronde?
-        for (key, font) in local.sorted(by: { $0.key < $1.key }) where !excluded.contains(key) {
+        // Wat weten je andere Macs, en in welke modus werken we?
+        let read = store.readManifests()
+        let others = read.manifests.filter { $0.deviceID != config.deviceID }
+        report.problems += read.problems
+        let mode = ([state.mode] + others.map(\.mode)).compactMap { $0 }.max { $0.changedAt < $1.changedAt }
+        let primaryID = mode?.kind == .primary ? mode?.primaryDeviceID : nil
+        let isPrimary = primaryID != nil && primaryID == config.deviceID
+        let isFollower = primaryID != nil && !isPrimary
+        let primaryManifest = isFollower ? others.first { $0.deviceID == primaryID } : nil
+        // Volgt deze Mac een hoofd-Mac waarvan nog niets binnen is, dan verandert er niets aan je persoonlijke fonts.
+        let personalFrozen = isFollower && primaryManifest == nil
+        if personalFrozen { report.problems.append(.primaryUnavailable(name: mode?.primaryName ?? "?")) }
+        report.mode = mode
+        report.isPrimary = isPrimary
+        // Bij samenvoegen tellen alle Macs mee; de hoofd-Mac luistert alleen naar zichzelf;
+        // een volgende Mac alleen naar de hoofd-Mac.
+        let personalOthers: [DeviceManifest] = isFollower ? (primaryManifest.map { [$0] } ?? []) : (isPrimary ? [] : others)
+
+        // 1. Wat is er op deze Mac veranderd sinds de vorige ronde? (Niet op een volgende Mac:
+        // daar telt alleen wat de hoofd-Mac heeft.)
+        if isFollower && !personalFrozen {
+            records = [:]
+            localPaths = [:]
+        }
+        for (key, font) in local.sorted(by: { $0.key < $1.key }) where !excluded.contains(key) && !isFollower {
             if let record = records[key], record.present, record.sha256 == font.sha256 {
                 localPaths[key] = font.relativePath
                 continue
@@ -394,12 +472,12 @@ public final class SyncEngine {
             localPaths[key] = font.relativePath
         }
         let presentBefore = records.values.filter(\.present).count
-        if local.isEmpty && presentBefore >= 5 {
+        if !isFollower && local.isEmpty && presentBefore >= 5 {
             // Waarschijnlijk is de Fonts-map (tijdelijk) niet leesbaar. Liever niets doen
             // dan al je fonts op alle Macs verwijderen.
             throw SyncError.fontsFolderLooksEmpty
         }
-        for (key, record) in records where record.present && local[key] == nil && !excluded.contains(key) {
+        for (key, record) in records where record.present && local[key] == nil && !excluded.contains(key) && !isFollower {
             // Bestand staat er nog maar is even niet leesbaar: niet als verwijderd zien.
             if let path = localPaths[key], scan.unreadablePaths.contains(path) { continue }
             var deleted = record
@@ -411,14 +489,9 @@ public final class SyncEngine {
             addTrash(record, .deleted)
         }
 
-        // 2. Wat weten je andere Macs?
-        let read = store.readManifests()
-        let others = read.manifests.filter { $0.deviceID != config.deviceID }
-        report.problems += read.problems
-
-        // 3. Per font bepalen wat er op deze Mac hoort, en deze Mac daarop aanpassen.
+        // 2. Per font bepalen wat er op deze Mac hoort, en deze Mac daarop aanpassen.
         var allKeys = Set(records.keys)
-        for manifest in others { allKeys.formUnion(manifest.records.keys) }
+        for manifest in personalOthers { allKeys.formUnion(manifest.records.keys) }
         for team in teams { allKeys.formUnion(team.winners.keys) }
 
         func storeFor(_ source: Source) -> LibraryStore {
@@ -429,9 +502,9 @@ public final class SyncEngine {
         }
 
         for key in allKeys.sorted() where !excluded.contains(key) {
-            var candidates = others.compactMap { $0.records[key] }
-            if let own = records[key] { candidates.append(own) }
-            let personal = Resolver.winner(of: candidates)
+            var candidates = personalOthers.compactMap { $0.records[key] }
+            if !isFollower, let own = records[key] { candidates.append(own) }
+            let personal = personalFrozen ? nil : Resolver.winner(of: candidates)
             let font = local[key]
 
             var options: [(record: LibraryRecord, source: Source)] = []
@@ -530,12 +603,62 @@ public final class SyncEngine {
             }
         }
 
+        // 3. Font Book-collecties: dezelfde regels, maar de laatste wijziging wint.
+        var collections = isFollower && !personalFrozen ? [:] : state.collections
+        if let collectionStore, !personalFrozen, let localCollections = collectionStore.readCollections() {
+            func latest(_ name: String, in manifests: [DeviceManifest]) -> CollectionRecord? {
+                manifests.compactMap { $0.collections?[name] }.max(by: Self.collectionOrder)
+            }
+            if !isFollower {
+                for (name, members) in localCollections {
+                    var record = CollectionRecord(name: name, members: members, present: true, changedAt: now, changedBy: me)
+                    if let known = state.collections[name], known.present, known.members == record.members { continue }
+                    if state.collections[name] == nil, let elsewhere = latest(name, in: personalOthers), elsewhere.present {
+                        // Op deze Mac nog nooit gesynct, maar elders bestaat hij ook: samenvoegen.
+                        record.members = Array(Set(record.members).union(elsewhere.members)).sorted()
+                    }
+                    collections[name] = record
+                }
+                for (name, record) in collections where record.present && localCollections[name] == nil {
+                    collections[name] = CollectionRecord(name: name, members: record.members, present: false, changedAt: now, changedBy: me)
+                }
+            }
+            var names = Set(collections.keys)
+            for manifest in personalOthers { names.formUnion((manifest.collections ?? [:]).keys) }
+            for name in names.sorted() {
+                var candidates = personalOthers.compactMap { $0.collections?[name] }
+                if !isFollower, let own = collections[name] { candidates.append(own) }
+                guard let winner = candidates.max(by: Self.collectionOrder) else { continue }
+                let localMembers = localCollections[name]?.sorted()
+                if winner.present, localMembers != winner.members {
+                    report.collectionsChanged.append(name)
+                    if !dryRun {
+                        do { try collectionStore.writeCollection(name, members: winner.members) } catch {
+                            report.problems.append(.fileError(name: name, message: error.localizedDescription))
+                            continue
+                        }
+                    }
+                } else if !winner.present, localMembers != nil {
+                    report.collectionsChanged.append(name)
+                    if !dryRun {
+                        do { try collectionStore.deleteCollection(name) } catch {
+                            report.problems.append(.fileError(name: name, message: error.localizedDescription))
+                            continue
+                        }
+                    }
+                }
+                collections[name] = winner
+            }
+        }
+        report.collectionCount = collections.values.filter(\.present).count
+
         // 4. Prullenbak: oude items vergeten.
         let cutoff = now.adding(seconds: -config.trashRetention)
         trash.removeAll { $0.removedAt < cutoff }
 
         let ownManifest = DeviceManifest(format: DeviceManifest.currentFormat, deviceID: config.deviceID,
-                                         deviceName: me, updatedAt: now, records: records, trash: trash)
+                                         deviceName: me, updatedAt: now, records: records, trash: trash,
+                                         collections: collections.isEmpty ? nil : collections, mode: mode)
         let everyone = others + [ownManifest]
 
         // Wat deze Mac nu heeft (opnieuw gelezen als er iets veranderd is).
@@ -555,12 +678,18 @@ public final class SyncEngine {
         func teamIDs(_ key: String) -> [String] {
             teams.filter { $0.available && $0.winners[key]?.present == true }.map(\.membership.teamID)
         }
+        // Op een volgende Mac: fonts die de hoofd-Mac niet heeft en ook niet uit een team komen.
+        func isLocalOnly(_ key: String) -> Bool {
+            isFollower && !excluded.contains(key) && primaryManifest?.records[key]?.present != true
+                && teamIDs(key).isEmpty && !teamKeys.values.contains { $0[key] != nil }
+        }
         report.localFonts = current.values.map { font in
             FontSummary(key: font.key, displayName: font.info.fullName, family: font.info.familyName,
                         versionString: font.info.versionString, fileName: font.fileName,
                         excluded: excluded.contains(font.key), teamIDs: teamIDs(font.key),
-                        inPersonal: winners[font.key]?.present == true)
+                        inPersonal: winners[font.key]?.present == true, localOnly: isLocalOnly(font.key))
         }.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        report.localOnly = report.localFonts.filter(\.localOnly).map(\.displayName)
 
         report.teams = teams.map { team in
             let fonts = team.winners.values.filter(\.present).map { r in
@@ -585,6 +714,8 @@ public final class SyncEngine {
         state.trash = trash
         state.localPaths = localPaths
         state.teamKeys = teamKeys
+        state.collections = collections
+        state.mode = mode
         state.completedFirstSync = true
         try save(state)
         try store.write(ownManifest)
@@ -604,6 +735,13 @@ public final class SyncEngine {
     }
 
     // MARK: Hulpjes
+
+    /// Volgorde van collectieversies: de laatste wijziging wint; bij gelijke tijd beslist de inhoud.
+    private static func collectionOrder(_ a: CollectionRecord, _ b: CollectionRecord) -> Bool {
+        if a.changedAt != b.changedAt { return a.changedAt < b.changedAt }
+        if a.present != b.present { return !a.present }
+        return a.members.joined(separator: "\n") < b.members.joined(separator: "\n")
+    }
 
     private func cleanUp(_ library: LibraryStore, manifests: [DeviceManifest], now: Timestamp, cutoff: Timestamp) {
         var referenced = Set<String>()

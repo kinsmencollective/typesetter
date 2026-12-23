@@ -102,11 +102,58 @@ public struct DeviceManifest: Codable, Equatable, Sendable {
     public var updatedAt: Timestamp
     public var records: [String: LibraryRecord]
     public var trash: [TrashEntry]
+    /// Font Book-collecties (alleen in de persoonlijke bibliotheek). Ontbreekt bij oudere versies.
+    public var collections: [String: CollectionRecord]?
+    /// De sync-modus zoals deze Mac hem kent. Ontbreekt bij oudere versies.
+    public var mode: SyncMode?
 
     /// Gelijk aan een ander manifest, afgezien van het moment van wegschrijven.
     func hasSameContent(as other: DeviceManifest) -> Bool {
         format == other.format && deviceID == other.deviceID && deviceName == other.deviceName
             && records == other.records && trash == other.trash
+            && (collections ?? [:]) == (other.collections ?? [:]) && mode == other.mode
+    }
+}
+
+/// Een Font Book-collectie zoals een Mac hem kent.
+public struct CollectionRecord: Codable, Equatable, Sendable {
+    public var name: String
+    /// Leden, gesorteerd: "name:<PostScript-naam>" voor één font, "family:<familie>" voor een hele familie,
+    /// "face:<familie>\t<stijl>" voor één stijl uit een familie.
+    public var members: [String]
+    public var present: Bool
+    public var changedAt: Timestamp
+    public var changedBy: String
+
+    public init(name: String, members: [String], present: Bool, changedAt: Timestamp, changedBy: String) {
+        self.name = name
+        self.members = members.sorted()
+        self.present = present
+        self.changedAt = changedAt
+        self.changedBy = changedBy
+    }
+}
+
+/// Samenvoegen (alles overal) of één hoofd-Mac die de rest volgt.
+public struct SyncMode: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case merge
+        case primary
+    }
+
+    public var kind: Kind
+    /// De hoofd-Mac, bij `primary`.
+    public var primaryDeviceID: String?
+    public var primaryName: String?
+    public var changedAt: Timestamp
+    public var changedBy: String
+
+    public init(kind: Kind, primaryDeviceID: String? = nil, primaryName: String? = nil, changedAt: Timestamp, changedBy: String) {
+        self.kind = kind
+        self.primaryDeviceID = primaryDeviceID
+        self.primaryName = primaryName
+        self.changedAt = changedAt
+        self.changedBy = changedBy
     }
 }
 
@@ -146,11 +193,15 @@ public struct LocalState: Codable, Equatable, Sendable {
     /// Per team: welke fonts (sleutel → hash) dat team levert, zoals laatst gezien.
     /// Zo worden teamfonts nooit per ongeluk persoonlijke fonts, ook niet als de teammap even weg is.
     public var teamKeys: [String: [String: String]] = [:]
+    /// Font Book-collecties zoals deze Mac ze laatst heeft afgesproken.
+    public var collections: [String: CollectionRecord] = [:]
+    /// De sync-modus zoals deze Mac hem laatst kende (`nil`: samenvoegen).
+    public var mode: SyncMode?
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case records, localPaths, excluded, trash, completedFirstSync, teams, teamKeys
+        case records, localPaths, excluded, trash, completedFirstSync, teams, teamKeys, collections, mode
     }
 
     // Oudere versies van dit bestand missen velden; die krijgen dan hun standaardwaarde.
@@ -163,6 +214,8 @@ public struct LocalState: Codable, Equatable, Sendable {
         completedFirstSync = try c.decodeIfPresent(Bool.self, forKey: .completedFirstSync) ?? false
         teams = try c.decodeIfPresent([TeamMembership].self, forKey: .teams) ?? []
         teamKeys = try c.decodeIfPresent([String: [String: String]].self, forKey: .teamKeys) ?? [:]
+        collections = try c.decodeIfPresent([String: CollectionRecord].self, forKey: .collections) ?? [:]
+        mode = try c.decodeIfPresent(SyncMode.self, forKey: .mode)
     }
 }
 
@@ -179,9 +232,11 @@ public struct FontSummary: Identifiable, Equatable, Sendable {
     public var teamIDs: [String]
     /// Staat in je persoonlijke bibliotheek.
     public var inPersonal: Bool
+    /// Alleen op deze Mac: in de modus hoofd-Mac, een font dat de hoofd-Mac niet heeft.
+    public var localOnly: Bool
 
     public init(key: String, displayName: String, family: String, versionString: String, fileName: String,
-                excluded: Bool, teamIDs: [String] = [], inPersonal: Bool = true) {
+                excluded: Bool, teamIDs: [String] = [], inPersonal: Bool = true, localOnly: Bool = false) {
         self.key = key
         self.displayName = displayName
         self.family = family
@@ -190,6 +245,7 @@ public struct FontSummary: Identifiable, Equatable, Sendable {
         self.excluded = excluded
         self.teamIDs = teamIDs
         self.inPersonal = inPersonal
+        self.localOnly = localOnly
     }
 }
 
@@ -242,6 +298,8 @@ public struct TeamSummary: Identifiable, Equatable, Sendable {
 }
 
 public enum SyncProblem: Equatable, Sendable {
+    /// In de modus hoofd-Mac zijn de gegevens van de hoofd-Mac (nog) niet binnen.
+    case primaryUnavailable(name: String)
     /// De map van een team is niet bereikbaar (niet meer gedeeld, of nog niet binnen).
     case teamUnavailable(name: String)
     /// Een bestand in de Fonts-map kon niet gelezen worden als font.
@@ -277,8 +335,20 @@ public struct SyncReport: Equatable, Sendable {
     public var deviceNames: [String] = []
     /// Teams waar deze Mac lid van is.
     public var teams: [TeamSummary] = []
+    /// Collecties die op deze Mac zijn aangemaakt, bijgewerkt of weggehaald.
+    public var collectionsChanged: [String] = []
+    /// Aantal gesyncte collecties.
+    public var collectionCount = 0
+    /// De sync-modus (`nil`: samenvoegen).
+    public var mode: SyncMode?
+    /// Deze Mac is de hoofd-Mac.
+    public var isPrimary = false
+    /// Fonts die alleen op deze Mac staan (modus hoofd-Mac, op een volgende Mac).
+    public var localOnly: [String] = []
 
     public var changedThisMac: Bool { !(installed.isEmpty && replaced.isEmpty && removed.isEmpty) }
+    /// Deze Mac volgt een hoofd-Mac.
+    public var isFollower: Bool { mode?.kind == .primary && !isPrimary }
 
     public init() {}
 }

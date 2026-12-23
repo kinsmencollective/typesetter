@@ -4,10 +4,22 @@ import TypesetterCore
 
 struct TeamTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
+    @State private var selected: String?
 
     var body: some View {
-        if let team = coordinator.teams.first {
-            TeamDetail(team: team)
+        let teams = coordinator.teams
+        if let first = teams.first {
+            let team = teams.first { $0.teamID == selected } ?? first
+            VStack(alignment: .leading, spacing: 8) {
+                if teams.count > 1 {
+                    let picker = Picker(L10n.t("Team", "Team"), selection: Binding(get: { team.teamID }, set: { selected = $0 })) {
+                        ForEach(teams) { Text($0.name).tag($0.teamID) }
+                    }
+                    .labelsHidden()
+                    if teams.count <= 3 { picker.pickerStyle(.segmented) } else { picker.pickerStyle(.menu) }
+                }
+                TeamDetail(team: team).id(team.teamID)
+            }
         } else {
             NoTeamView()
         }
@@ -85,6 +97,7 @@ struct TeamDetail: View {
                 Spacer()
                 Menu {
                     Button(L10n.t("Toon map in Finder", "Show folder in Finder")) { coordinator.revealTeam(team) }
+                    Button(L10n.t("Nog een team toevoegen…", "Add another team…")) { coordinator.chooseTeamFolder() }
                     Divider()
                     Button(L10n.t("Verlaat team…", "Leave team…"), role: .destructive) { coordinator.leaveTeam(team) }
                 } label: {

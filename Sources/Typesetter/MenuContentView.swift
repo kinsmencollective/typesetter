@@ -159,6 +159,23 @@ struct FontsTab: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
+            if coordinator.isFollower, !coordinator.localOnlyFonts.isEmpty, search.isEmpty {
+                let count = coordinator.localOnlyFonts.count
+                let primary = coordinator.mode?.primaryName ?? L10n.t("de hoofd-Mac", "the main Mac")
+                HStack(spacing: 8) {
+                    Image(systemName: "laptopcomputer").foregroundStyle(.secondary)
+                    Text(L10n.t("\(L10n.fonts(count)) alleen op deze Mac, niet op \(primary)",
+                                "\(L10n.fonts(count)) only on this Mac, not on \(primary)"))
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button(L10n.t("Opschonen…", "Clean up…")) { coordinator.removeLocalOnlyFonts() }
+                        .controlSize(.small)
+                }
+                .padding(8)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            }
+
             if groups.isEmpty {
                 ContentUnavailableView(search.isEmpty ? L10n.t("Nog geen fonts", "No fonts yet") : L10n.t("Niets gevonden", "Nothing found"),
                                        systemImage: "textformat",
@@ -254,6 +271,12 @@ struct FamilyRow: View {
         } else if excluded > 0 {
             text += L10n.t(" · \(excluded) niet syncen", " · \(excluded) not synced")
         }
+        let localOnly = group.fonts.filter(\.localOnly).count
+        if localOnly == count {
+            text += L10n.t(" · alleen lokaal", " · this Mac only")
+        } else if localOnly > 0 {
+            text += L10n.t(" · \(localOnly) alleen lokaal", " · \(localOnly) this Mac only")
+        }
         let teamIDs = Set(group.fonts.flatMap(\.teamIDs))
         for id in teamIDs.sorted() { text += " · " + coordinator.teamName(id) }
         return text
@@ -296,6 +319,7 @@ struct FontRow: View {
         var parts: [String] = inFamily ? [] : [font.family]
         if !font.versionString.isEmpty { parts.append(font.versionString) }
         if font.excluded { parts.append(L10n.t("niet syncen", "not synced")) }
+        if font.localOnly { parts.append(L10n.t("alleen lokaal", "this Mac only")) }
         parts += font.teamIDs.map { coordinator.teamName($0) }
         return parts.joined(separator: " · ")
     }
@@ -406,6 +430,53 @@ struct TrashRow: View {
 
 // MARK: - Instellingen
 
+/// Samenvoegen, of één hoofd-Mac die de rest volgt.
+struct SyncModeView: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).fontWeight(.medium)
+            Text(explanation)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                if !coordinator.isPrimary {
+                    Button(L10n.t("Maak deze Mac de hoofd-Mac…", "Make this the main Mac…")) { coordinator.makePrimary() }
+                }
+                if coordinator.mode?.kind == .primary {
+                    Button(L10n.t("Terug naar samenvoegen…", "Back to merging…")) { coordinator.useMergeMode() }
+                }
+            }
+            .controlSize(.small)
+            .disabled(coordinator.report == nil)
+        }
+    }
+
+    private var title: String {
+        if coordinator.isPrimary { return L10n.t("Deze Mac is de hoofd-Mac", "This is the main Mac") }
+        if coordinator.isFollower {
+            let name = coordinator.mode?.primaryName ?? "?"
+            return L10n.t("Deze Mac volgt \(name)", "This Mac follows \(name)")
+        }
+        return L10n.t("Samenvoegen", "Merge")
+    }
+
+    private var explanation: String {
+        if coordinator.isPrimary {
+            return L10n.t("Je andere Macs krijgen precies de fonts en collecties van deze Mac.",
+                          "Your other Macs get exactly this Mac's fonts and collections.")
+        }
+        if coordinator.isFollower {
+            return L10n.t("Wat je hier weggooit komt terug. Wat je hier extra installeert blijft staan als 'alleen lokaal'; ruim dat op in het tabblad Fonts.",
+                          "Anything you delete here comes back. Anything extra you install here stays as 'this Mac only'; clean it up in the Fonts tab.")
+        }
+        return L10n.t("Alle Macs delen alles: wat je op de ene Mac installeert of weggooit, gebeurt ook op de andere.",
+                      "All Macs share everything: what you install or delete on one Mac also happens on the others.")
+    }
+}
+
 struct SettingsTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
 
@@ -417,6 +488,16 @@ struct SettingsTab: View {
                 .disabled(!LoginItem.isAvailable)
             Toggle(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
                    isOn: $coordinator.notificationsEnabled)
+            Toggle(isOn: $coordinator.syncCollections) {
+                Text(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"))
+                if coordinator.syncCollections, let count = coordinator.report?.collectionCount {
+                    Text(count == 1 ? L10n.t("1 collectie", "1 collection") : L10n.t("\(count) collecties", "\(count) collections"))
+                }
+            }
+
+            Section(L10n.t("Sync-modus", "Sync mode")) {
+                SyncModeView()
+            }
 
             LabeledContent(L10n.t("Deze Mac", "This Mac"), value: coordinator.deviceName)
             if let names = coordinator.report?.deviceNames, !names.isEmpty {
