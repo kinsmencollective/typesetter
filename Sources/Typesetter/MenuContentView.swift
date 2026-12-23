@@ -12,6 +12,7 @@ struct MenuContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
+            UpdateBanner()
             banner
             KSegmented(selection: $tab, options: [
                 (.fonts, L10n.t("Fonts", "Fonts")),
@@ -631,6 +632,9 @@ struct SettingsTab: View {
 
                 KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 8)
                 KCard { SyncModeView() }
+
+                KSubheading(L10n.t("Updates", "Updates")).padding(.top, 8)
+                UpdatesCard()
 
                 KSubheading(L10n.t("Deze Mac", "This Mac")).padding(.top, 8)
                 KCard(padding: 4) {

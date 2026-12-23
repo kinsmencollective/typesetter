@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let coordinator = SyncCoordinator()
+    let updater = Updater()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Alleen in de menubalk, geen icoon in het Dock.
@@ -22,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showDemoWindow() {
         coordinator.loadDemo()
-        let host = NSHostingController(rootView: MenuContentView().environmentObject(coordinator))
+        let host = NSHostingController(rootView: MenuContentView().environmentObject(coordinator).environmentObject(updater))
         host.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: host)
         window.title = "Typesetter"
@@ -45,6 +46,7 @@ struct TypesetterApp: App {
         MenuBarExtra {
             MenuContentView()
                 .environmentObject(appDelegate.coordinator)
+                .environmentObject(appDelegate.updater)
         } label: {
             MenuBarIcon()
                 .environmentObject(appDelegate.coordinator)

@@ -183,6 +183,26 @@ mkdir -p "$RUNNER_TEMP/unzip" && unzip -oq "$EXPORT" -d "$RUNNER_TEMP/unzip"
 cmp "$RUNNER_TEMP/unzip/E2E Export/E2E-Export.ttf" "$FONTS/E2E-Export.ttf"
 echo "✓ inhoud is gelijk aan het origineel"
 
+echo "== Bijwerken vanuit de app"
+UPD="$RUNNER_TEMP/update"
+rm -rf "$UPD"; mkdir -p "$UPD/installed" "$UPD/new"
+ditto build/Typesetter.app "$UPD/installed/Typesetter.app"
+ditto build/Typesetter.app "$UPD/new/Typesetter.app"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 99.0.0" "$UPD/new/Typesetter.app/Contents/Info.plist"
+codesign --force --deep -s - "$UPD/new/Typesetter.app"
+(cd "$UPD/new" && ditto -c -k --sequesterRsrc --keepParent Typesetter.app "$UPD/Typesetter-99.0.0.zip")
+cat > "$UPD/feed.json" <<JSON
+{"version": "99.0.0", "tag": "v99.0.0-build.1", "notes": "test", "url": "file://$UPD/Typesetter-99.0.0.zip"}
+JSON
+env TYPESETTER_E2E_UPDATE="file://$UPD/feed.json" "$UPD/installed/Typesetter.app/Contents/MacOS/Typesetter" >"$LOGS/e2e-update.log" 2>&1 &
+installed_is_new() { [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$UPD/installed/Typesetter.app/Contents/Info.plist" 2>/dev/null)" = "99.0.0" ]; }
+new_app_runs() { pgrep -f "$UPD/installed/Typesetter.app/Contents/MacOS/Typesetter" >/dev/null; }
+wait_for "geïnstalleerde app is bijgewerkt naar 99.0.0" installed_is_new
+wait_for "bijgewerkte app is weer gestart" new_app_runs
+test ! -e "$UPD/installed/Typesetter.app.old" && echo "✓ oude versie opgeruimd"
+grep -E "update" "$HOME/Library/Logs/Typesetter.log" | tail -5 | tee -a "$LOGS/e2e-update.log"
+pkill -f "$UPD/installed/Typesetter.app" || true
+
 echo "== Logboek"
 grep -q "ronde klaar" "$HOME/Library/Logs/Typesetter.log" && echo "✓ logboek bevat afgeronde rondes"
 cp "$HOME/Library/Logs/Typesetter.log" "$LOGS/Typesetter-app.log" || true

@@ -89,7 +89,7 @@ jobs:
           sleep 8
           screencapture -x follower-demo.png
           kill $PID || true
-          TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 TYPESETTER_DEMO_TAB=settings build/Typesetter.app/Contents/MacOS/Typesetter > demo-settings-app.log 2>&1 &
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 TYPESETTER_DEMO_TAB=settings TYPESETTER_DEMO_UPDATE=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-settings-app.log 2>&1 &
           PID=$!
           sleep 8
           screencapture -x settings-demo.png

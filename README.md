@@ -109,6 +109,20 @@ twee poppetjes bij een font of familie en kies **Deel met …**.
 
 Let op: wat je met collega's deelt, valt onder de licentie van de fonts.
 
+## Updates
+
+Typesetter zoekt zelf naar nieuwe versies (bij het opstarten en elke zes uur; uit te zetten onder
+**Instellingen → Updates**). Is er een nieuwe versie, dan staat bovenin **Installeer en herstart**: de app downloadt de
+nieuwe versie, vervangt zichzelf en start opnieuw. Dat werkt als Typesetter in de map Apps staat.
+
+De downloads staan in de openbare repository
+[kinsmencollective/typesetter-releases](https://github.com/kinsmencollective/typesetter-releases); de broncode blijft
+privé. Vaste downloadlink voor de nieuwste versie (ook handig voor collega's):
+https://github.com/kinsmencollective/typesetter-releases/raw/main/Typesetter.zip
+
+Een nieuwe versie publiceren: na een geslaagde release op `main`,
+`scripts/publish-public.sh <tag> "<notities>"` (zet `Typesetter.zip` en `latest.json` in de openbare repository).
+
 ## Installeren (zonder Xcode)
 
 Elke versie wordt automatisch gebouwd en getest op een Mac van GitHub, en komt daarna onder
