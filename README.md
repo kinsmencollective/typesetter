@@ -6,7 +6,7 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 - **Geen account, geen server.** Typesetter gebruikt je eigen iCloud Drive (map `iCloud Drive/Typesetter`).
   Je "login" is dus gewoon de Apple ID waarmee je Mac in iCloud is ingelogd.
 - **Font Book blijft je fontprogramma.** Typesetter werkt op de achtergrond, in de menubalk.
-- **Veilig.** Een verwijderd of vervangen font staat 30 dagen in de prullenbak van Typesetter, en bovendien in de Prullenmand van de Finder.
+- **Veilig.** Een verwijderd of vervangen font staat 30 dagen in de prullenbak van Typesetter (**Instellingen → Prullenbak**), en bovendien in de Prullenmand van de Finder.
 
 > Status: **versie 3**: persoonlijke sync tussen je eigen Macs, je Font Book-collecties, de modus "hoofd-Mac" en een of meer teambibliotheken. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
 

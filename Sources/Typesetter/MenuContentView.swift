@@ -4,7 +4,7 @@ import SwiftUI
 import TypesetterCore
 
 struct MenuContentView: View {
-    enum Tab: Hashable { case fonts, team, trash, settings }
+    enum Tab: Hashable { case fonts, team, settings }
 
     @EnvironmentObject private var coordinator: SyncCoordinator
     @State private var tab: Tab = .fonts
@@ -16,14 +16,12 @@ struct MenuContentView: View {
             KSegmented(selection: $tab, options: [
                 (.fonts, L10n.t("Fonts", "Fonts")),
                 (.team, L10n.t("Team", "Team")),
-                (.trash, L10n.t("Prullenbak", "Trash")),
                 (.settings, L10n.t("Instellingen", "Settings")),
             ])
 
             switch tab {
             case .fonts: FontsTab()
             case .team: TeamTab()
-            case .trash: TrashTab()
             case .settings: SettingsTab()
             }
         }
@@ -581,8 +579,29 @@ struct SyncModeView: View {
 
 struct SettingsTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
+    @State private var showTrash = false
 
     var body: some View {
+        if showTrash {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Button {
+                        showTrash = false
+                    } label: {
+                        Label(L10n.t("Instellingen", "Settings"), systemImage: "chevron.left")
+                    }
+                    .buttonStyle(.kinsmen(.ghost, .sm))
+                    Spacer()
+                }
+                Text(L10n.t("Prullenbak", "Trash")).kText(.heading).padding(.horizontal, 4)
+                TrashTab()
+            }
+        } else {
+            settings
+        }
+    }
+
+    private var settings: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 KSubheading(L10n.t("Sync", "Sync"))
@@ -617,6 +636,24 @@ struct SettingsTab: View {
                     buttonRow(L10n.t("Bibliotheek", "Library")) { coordinator.revealLibrary() }
                     divider
                     buttonRow(L10n.t("Logboek", "Log")) { coordinator.revealLog() }
+                }
+
+                KSubheading(L10n.t("Prullenbak", "Trash")).padding(.top, 8)
+                KCard(padding: 4) {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(L10n.t("Verwijderde en vervangen fonts", "Removed and replaced fonts")).kText(.body)
+                            Text(coordinator.trash.isEmpty ? L10n.t("leeg", "empty")
+                                 : L10n.t("\(L10n.fonts(coordinator.trash.count)), 30 dagen terug te zetten",
+                                          "\(L10n.fonts(coordinator.trash.count)), restorable for 30 days"))
+                                .kText(.caption, KColor.inkMuted)
+                        }
+                        Spacer(minLength: 8)
+                        Button(L10n.t("Open", "Open")) { showTrash = true }
+                            .buttonStyle(.kinsmen(.outline, .sm))
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 44)
                 }
 
                 if !LoginItem.isAvailable {
