@@ -50,8 +50,11 @@ Terug naar samenvoegen: **Instellingen → Sync-modus → Samenvoegen…**. Font
 
 ## Exporteren
 
-Wil je fonts naar iemand sturen? Klik onder **Fonts** of **Team** met rechts op een font of familie en kies
-**Exporteer…** (naar een map) of **Exporteer als zip…**. Een collectie exporteer je met de knop naast het zoekveld.
+Wil je fonts naar iemand sturen? Klik onder **Fonts** of **Team** in de regel van een font of familie op het
+deel-knopje (↑) en kies **Exporteer…** (naar een map) of **Exporteer als zip…**. Rechtsklikken kan ook.
+Een collectie exporteer je onder **Instellingen → Collecties**.
+
+Met het knopje met de twee poppetjes deel je een font of familie met een team, of haal je hem eruit.
 
 Je krijgt de originele bestanden met hun eigen namen. Een familie of collectie komt in een map met die naam.
 Systeemfonts van macOS (bijvoorbeeld in de collectie "Modern") gaan niet mee; Typesetter zegt welke zijn overgeslagen.

@@ -171,10 +171,7 @@ struct FontsTab: View {
     var body: some View {
         let groups = self.groups
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                KSearchField(placeholder: L10n.t("Zoeken", "Search"), text: $search)
-                CollectionExportMenu()
-            }
+            KSearchField(placeholder: L10n.t("Zoeken", "Search"), text: $search)
 
             Text(countsText)
                 .kText(.caption, KColor.inkMuted)
@@ -269,7 +266,9 @@ struct FamilyRow: View {
                     .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
+            RowActions(keys: group.fonts.map(\.key), name: group.name,
+                       inTeams: group.fonts.dropFirst().reduce(Set(group.fonts.first?.teamIDs ?? [])) { $0.intersection($1.teamIDs) })
             // Aan zolang er nog een stijl gesynct wordt; omzetten geldt voor de hele familie.
             KSwitch(isOn: Binding(get: { group.syncedCount > 0 },
                                   set: { coordinator.setExcluded(group.fonts.map(\.key), !$0) }))
@@ -324,7 +323,8 @@ struct FontRow: View {
                     .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
+            RowActions(keys: [font.key], name: font.displayName, inTeams: Set(font.teamIDs))
             KSwitch(isOn: Binding(get: { !font.excluded }, set: { coordinator.setExcluded(font.key, !$0) }))
                 .help(font.excluded ? L10n.t("Niet syncen: blijft alleen op deze Mac", "Don't sync: stays on this Mac only")
                                     : L10n.t("Wordt gesynct", "Syncing"))
@@ -349,7 +349,7 @@ struct FontRow: View {
     }
 }
 
-/// Rechtsklik-menu: exporteren naar een map of als zip.
+/// Menu-items: exporteren naar een map of als zip (in het knopje en bij rechtsklikken).
 struct ExportMenuItems: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let keys: [String]
@@ -361,46 +361,66 @@ struct ExportMenuItems: View {
     }
 }
 
-/// Knop naast het zoekveld: collecties exporteren.
-struct CollectionExportMenu: View {
+/// Knopjes in een font- of familieregel: exporteren, en delen met of weghalen uit een team.
+struct RowActions: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let keys: [String]
+    let name: String
+    let inTeams: Set<String>
+
+    var body: some View {
+        HStack(spacing: 0) {
+            KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
+                ExportMenuItems(keys: keys, name: name)
+            }
+            if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                KIconMenu(systemImage: inTeams.isEmpty ? "person.2" : "person.2.fill", help: L10n.t("Team", "Team")) {
+                    TeamMenuItems(keys: keys, inTeams: inTeams, displayName: name)
+                }
+            }
+        }
+    }
+}
+
+/// Instellingen: je collecties exporteren.
+struct CollectionsCard: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
 
     var body: some View {
         let collections = coordinator.exportableCollections
-        Menu {
+        KCard(padding: 4) {
             if collections.isEmpty {
-                Text(L10n.t("Geen collecties", "No collections"))
-            } else {
-                Section(L10n.t("Collectie exporteren", "Export collection")) {
-                    ForEach(collections, id: \.name) { collection in
-                        Menu("\(collection.name) (\(collection.keys.count))") {
-                            Button(L10n.t("Naar een map…", "To a folder…")) { coordinator.exportCollection(collection.name, asZip: false) }
-                            Button(L10n.t("Als zip…", "As zip…")) { coordinator.exportCollection(collection.name, asZip: true) }
-                        }
-                        .disabled(collection.keys.isEmpty)
-                    }
-                }
+                Text(L10n.t("Nog geen collecties.", "No collections yet."))
+                    .kText(.small, KColor.inkMuted)
+                    .padding(.horizontal, 8)
+                    .frame(minHeight: 40)
             }
-            Divider()
-            Text(L10n.t("Een font of familie exporteren: klik er met rechts op.", "To export a font or family, right-click it."))
-        } label: {
-            Image(systemName: "square.and.arrow.up")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(KColor.ink)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(KColor.card))
-                .overlay(Circle().strokeBorder(KColor.line, lineWidth: 1))
-                .contentShape(Circle())
+            ForEach(Array(collections.enumerated()), id: \.element.name) { index, collection in
+                if index > 0 { Rectangle().fill(KColor.line).frame(height: 1).padding(.horizontal, 8) }
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(collection.name).kText(.body).lineLimit(1)
+                        Text(collection.keys.isEmpty
+                             ? L10n.t("alleen systeemfonts", "system fonts only")
+                             : L10n.t("\(L10n.fonts(collection.keys.count)) op deze Mac", "\(L10n.fonts(collection.keys.count)) on this Mac"))
+                            .kText(.caption, KColor.inkMuted)
+                    }
+                    Spacer(minLength: 8)
+                    KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Collectie exporteren", "Export collection")) {
+                        Button(L10n.t("Exporteer…", "Export…")) { coordinator.exportCollection(collection.name, asZip: false) }
+                        Button(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.exportCollection(collection.name, asZip: true) }
+                    }
+                    .disabled(collection.keys.isEmpty)
+                }
+                .padding(.leading, 8)
+                .padding(.trailing, 4)
+                .frame(minHeight: 44)
+            }
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(L10n.t("Exporteren", "Export"))
     }
 }
 
-/// Rechtsklik-menu: delen met of weghalen uit een team.
+/// Menu-items: delen met of weghalen uit een team (in het knopje en bij rechtsklikken).
 struct TeamMenuItems: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let keys: [String]
@@ -579,6 +599,9 @@ struct SettingsTab: View {
                     settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
                                detail: collectionsDetail, isOn: $coordinator.syncCollections)
                 }
+
+                KSubheading(L10n.t("Collecties", "Collections")).padding(.top, 8)
+                CollectionsCard()
 
                 KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 8)
                 KCard { SyncModeView() }

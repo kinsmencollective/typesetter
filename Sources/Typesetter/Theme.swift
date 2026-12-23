@@ -465,6 +465,33 @@ struct KSubheading: View {
     }
 }
 
+/// Stille knop met alleen een pictogram (32 px) die een menu opent, voor in lijstregels.
+struct KIconMenu<Content: View>: View {
+    let systemImage: String
+    let help: String
+    @ViewBuilder let content: () -> Content
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Menu(content: content) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(KColor.ink)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(hovering ? KColor.hover : .clear))
+                .contentShape(Circle())
+                .opacity(isEnabled ? 1 : 0.5)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { hovering = $0 && isEnabled }
+        .help(help)
+    }
+}
+
 /// Knop om een familie open of dicht te klappen.
 struct KDisclosureButton: View {
     @Binding var isExpanded: Bool

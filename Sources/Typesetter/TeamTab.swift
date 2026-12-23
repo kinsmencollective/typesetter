@@ -226,7 +226,10 @@ struct TeamFamilyRow: View {
                 Text(L10n.t("\(group.fonts.count) stijlen", "\(group.fonts.count) styles"))
                     .kText(.caption, KColor.inkMuted)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
+            KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
+                ExportMenuItems(keys: group.fonts.map(\.key), name: group.name)
+            }
             if team.canWrite {
                 RemoveButton {
                     coordinator.remove(group.fonts.map(\.key), from: team, displayName: group.name)
@@ -254,7 +257,10 @@ struct TeamFontRow: View {
                     .kText(.caption, KColor.inkMuted)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
+            KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
+                ExportMenuItems(keys: [font.key], name: font.displayName)
+            }
             if team.canWrite {
                 RemoveButton {
                     coordinator.remove([font.key], from: team, displayName: font.displayName)
