@@ -64,7 +64,8 @@ final class FontCatalog: ObservableObject {
                 self.issues = found
                 self.checking = false
                 self.checkedOnce = true
-                SyncLog.write("bibliotheek gecontroleerd: \(found.count) problemen")
+                SyncLog.write("bibliotheek gecontroleerd: \(found.count) problemen"
+                              + (found.isEmpty ? "" : " (" + found.prefix(10).map { "\($0.kind) \($0.family): \($0.copies.map(\.path).joined(separator: ", "))" }.joined(separator: "; ") + ")"))
                 if self.checkAgain {
                     self.checkAgain = false
                     self.checkProblems()

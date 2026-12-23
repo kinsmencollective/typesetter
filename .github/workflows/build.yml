@@ -104,6 +104,7 @@ jobs:
           sleep 10
           screencapture -x library-problems.png
           kill $PID || true
+          cp "$HOME/Library/Logs/Typesetter.log" library-app.log || true
           TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-follower-app.log 2>&1 &
           PID=$!
           sleep 8
