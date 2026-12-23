@@ -78,3 +78,32 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(names(CatalogFilter(scope: .collection(name: "C", members: ["face:Helvetica\tRegular"]))), ["Helvetica"])
     }
 }
+
+final class CompareAndCharacterTests: XCTestCase {
+    func testCompareList() {
+        var list = CompareList(["a", "b", "a"])
+        XCTAssertEqual(list.ids, ["a", "b"])
+        XCTAssertTrue(list.toggle("c"))
+        XCTAssertTrue(list.toggle("a"))
+        XCTAssertEqual(list.ids, ["b", "c"])
+        for i in 0..<10 { list.toggle("x\(i)") }
+        XCTAssertEqual(list.ids.count, CompareList.limit)
+        XCTAssertTrue(list.isFull)
+        XCTAssertFalse(list.toggle("y"), "vol: er kan niets meer bij")
+        XCTAssertTrue(list.toggle("b"), "weghalen kan altijd")
+        list.removeAll()
+        XCTAssertTrue(list.ids.isEmpty)
+    }
+
+    func testCharacterSections() {
+        let text = "Ab9!€é\u{0301} ß\u{00A0}\u{200B}あ"
+        let sections = CharacterSections.group(Array(text.unicodeScalars))
+        XCTAssertEqual(sections.map(\.group), [.uppercase, .lowercase, .otherLetters, .digits, .punctuation, .symbols, .marks])
+        XCTAssertEqual(sections[1].scalars.map { String($0) }, ["b", "é", "ß"].map { String($0.unicodeScalars.first!) }.sorted {
+            $0.unicodeScalars.first!.value < $1.unicodeScalars.first!.value })
+        XCTAssertNil(CharacterSections.classify(" "), "spaties tonen we niet")
+        XCTAssertEqual(CharacterSections.code("A"), "U+0041")
+        XCTAssertEqual(CharacterSections.code("\u{1F600}"), "U+1F600")
+        XCTAssertEqual(CharacterSections.name("é"), "Latin small letter e with acute")
+    }
+}

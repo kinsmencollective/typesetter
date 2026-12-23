@@ -84,6 +84,22 @@ final class FontCatalog: ObservableObject {
     }
 }
 
+/// Alle tekens die een font heeft (met een Unicode-code), ingedeeld in groepen.
+enum FontCharacters {
+    static func sections(of postScriptName: String) -> [CharacterSection] {
+        let ct = CTFontCreateWithName(postScriptName as CFString, 24, nil)
+        let set = CTFontCopyCharacterSet(ct) as CharacterSet
+        var scalars: [Unicode.Scalar] = []
+        for plane in 0...16 where set.hasMember(inPlane: UInt8(plane)) {
+            let start = UInt32(plane) << 16
+            for value in start..<(start + 0x10000) {
+                if let scalar = Unicode.Scalar(value), set.contains(scalar) { scalars.append(scalar) }
+            }
+        }
+        return CharacterSections.group(scalars)
+    }
+}
+
 /// Gegevens uit het font zelf, voor het detailpaneel (pas gelezen als je een font kiest).
 struct FontDetails {
     var version = ""

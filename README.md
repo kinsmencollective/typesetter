@@ -21,6 +21,11 @@ fonts, teamfonts, systeemfonts van Apple, Adobe Fonts en de rest.
 - Klik op een font voor de details: versie, maker, ontwerper, licentie, talen, aantal tekens, variabele assen en het
   bestand. Eigen fonts en teamfonts kun je daar ook exporteren; bij Adobe Fonts opent de knop Creative Cloud.
 - Systeemfonts en Adobe Fonts kun je bekijken, maar niet syncen, exporteren of verwijderen.
+- **Vergelijk**: klik op + bij een font (tot 8) en kies bovenin *Vergelijk*: alle fonts onder elkaar met dezelfde
+  tekst en grootte.
+- **Tekens**: alle tekens van een font, per groep (hoofdletters, kleine letters, cijfers, leestekens, symbolen,
+  accenten). Klik op een teken voor de naam, de Unicode-code en een knop om het te kopiëren.
+- Het venster heeft dezelfde opbouw als KC Plugin Manager: een donkere rand met kop en voet, en een lichte kaart.
 
 ## Wat er gesynct wordt
 

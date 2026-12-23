@@ -185,3 +185,86 @@ public enum CatalogClassifier {
         return .unknown
     }
 }
+
+/// Fonts die je naast elkaar zet om te vergelijken (op volgorde van toevoegen, maximaal 8).
+public struct CompareList: Equatable, Sendable {
+    public static let limit = 8
+    public private(set) var ids: [String] = []
+
+    public init(_ ids: [String] = []) {
+        for id in ids where !self.ids.contains(id) && self.ids.count < Self.limit { self.ids.append(id) }
+    }
+
+    public var isFull: Bool { ids.count >= Self.limit }
+    public func contains(_ id: String) -> Bool { ids.contains(id) }
+
+    /// Zet een font erbij of haalt het weg. - Returns: `false` als de lijst vol is.
+    @discardableResult
+    public mutating func toggle(_ id: String) -> Bool {
+        if let index = ids.firstIndex(of: id) {
+            ids.remove(at: index)
+            return true
+        }
+        guard !isFull else { return false }
+        ids.append(id)
+        return true
+    }
+
+    public mutating func remove(_ id: String) { ids.removeAll { $0 == id } }
+    public mutating func removeAll() { ids.removeAll() }
+}
+
+/// Groep in het tekenoverzicht.
+public enum CharacterGroup: Int, CaseIterable, Sendable {
+    case uppercase, lowercase, otherLetters, digits, punctuation, symbols, marks, other
+}
+
+public struct CharacterSection: Identifiable, Equatable, Sendable {
+    public var id: Int { group.rawValue }
+    public var group: CharacterGroup
+    public var scalars: [Unicode.Scalar]
+}
+
+/// Deelt de tekens van een font in: hoofdletters, kleine letters, cijfers, leestekens enzovoort.
+public enum CharacterSections {
+    public static func group(_ scalars: [Unicode.Scalar]) -> [CharacterSection] {
+        var buckets: [CharacterGroup: [Unicode.Scalar]] = [:]
+        for scalar in scalars {
+            guard let group = classify(scalar) else { continue }
+            buckets[group, default: []].append(scalar)
+        }
+        return CharacterGroup.allCases.compactMap { group in
+            buckets[group].map { CharacterSection(group: group, scalars: $0.sorted { $0.value < $1.value }) }
+        }
+    }
+
+    /// `nil` voor spaties en onzichtbare tekens: die tonen we niet.
+    public static func classify(_ scalar: Unicode.Scalar) -> CharacterGroup? {
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .titlecaseLetter: return .uppercase
+        case .lowercaseLetter: return .lowercase
+        case .modifierLetter, .otherLetter: return .otherLetters
+        case .decimalNumber, .letterNumber, .otherNumber: return .digits
+        case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation,
+             .initialPunctuation, .finalPunctuation, .otherPunctuation: return .punctuation
+        case .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol: return .symbols
+        case .nonspacingMark, .spacingMark, .enclosingMark: return .marks
+        case .spaceSeparator, .lineSeparator, .paragraphSeparator, .control, .format, .surrogate, .unassigned: return nil
+        case .privateUse: return .other
+        @unknown default: return .other
+        }
+    }
+
+    /// "U+00E9"
+    public static func code(_ scalar: Unicode.Scalar) -> String {
+        let hex = String(scalar.value, radix: 16, uppercase: true)
+        return "U+" + String(repeating: "0", count: max(0, 4 - hex.count)) + hex
+    }
+
+    /// "Latin small letter e with acute"
+    public static func name(_ scalar: Unicode.Scalar) -> String {
+        let raw = scalar.properties.name ?? scalar.properties.nameAlias ?? ""
+        guard let first = raw.first else { return "" }
+        return String(first) + raw.dropFirst().lowercased()
+    }
+}
