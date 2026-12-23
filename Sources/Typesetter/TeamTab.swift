@@ -164,11 +164,16 @@ struct TeamDetail: View {
                                     ClientRow(group: group, team: team, isExpanded: clientOpen(group.id))
                                     if clientOpen(group.id).wrappedValue {
                                         if group.fonts.isEmpty {
-                                            Text(L10n.t("Nog leeg: sleep fonts op deze map, of zet ze erbij met het mapje in een fontregel.",
-                                                        "Empty: drop fonts onto this folder, or add them with the folder button in a font row."))
-                                                .kText(.caption, KColor.inkMuted)
-                                                .padding(.leading, 48)
-                                                .padding(.vertical, 6)
+                                            HStack(spacing: 10) {
+                                                Text(L10n.t("Nog leeg.", "Empty."))
+                                                    .kText(.caption, KColor.inkMuted)
+                                                if team.canWrite, let name = group.name {
+                                                    Button(L10n.t("Voeg fonts toe…", "Add fonts…")) { coordinator.addFonts(to: team, client: name) }
+                                                        .buttonStyle(.kinsmen(.outline, .sm))
+                                                }
+                                            }
+                                            .padding(.leading, 48)
+                                            .padding(.vertical, 6)
                                         }
                                         familyRows(group.fonts, client: group.name, indent: 18)
                                     }
@@ -236,11 +241,8 @@ struct TeamDetail: View {
         HStack(spacing: 10) {
             Image(systemName: "square.and.arrow.down")
                 .font(.system(size: 14, weight: .medium))
-            Text(usesClients
-                 ? L10n.t("Sleep fonts of mappen hierheen om ze met \(team.name) te delen, of op een klantmap hieronder",
-                          "Drop fonts or folders here to share them with \(team.name), or onto a client folder below")
-                 : L10n.t("Sleep fontbestanden of mappen hierheen om ze met \(team.name) te delen",
-                          "Drop font files or folders here to share them with \(team.name)"))
+            Text(L10n.t("Klik om fonts te kiezen en met \(team.name) te delen, of sleep ze hierheen",
+                        "Click to choose fonts to share with \(team.name), or drop them here"))
                 .font(KText.small.font)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -256,6 +258,10 @@ struct TeamDetail: View {
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                 .foregroundStyle(dropTargeted ? KColor.ink : KColor.line)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .onTapGesture { coordinator.addFonts(to: team, client: nil) }
+        .onHover { dropTargeted = $0 }
+        .help(L10n.t("Fonts kiezen", "Choose fonts"))
         .dropDestination(for: URL.self) { urls, _ in
             coordinator.shareFiles(urls, with: team)
             return true
@@ -295,6 +301,8 @@ struct ClientRow: View {
             }
             if team.canWrite, team.available, let name = group.name {
                 KIconMenu(systemImage: "ellipsis", help: L10n.t("Klant", "Client")) {
+                    KMenuButton(L10n.t("Voeg fonts toe…", "Add fonts…")) { coordinator.addFonts(to: team, client: name) }
+                    KMenuDivider()
                     KMenuButton(L10n.t("Hernoem klant…", "Rename client…")) { coordinator.renameClient(name, keys: keys, in: team) }
                     if keys.isEmpty {
                         KMenuButton(L10n.t("Verwijder lege klant", "Delete empty client")) { coordinator.forgetEmptyClient(name, in: team) }

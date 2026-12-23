@@ -78,13 +78,14 @@ Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, k
 
 **Meer teams:** kies onder **Team** in het menu (•••) **Nog een team toevoegen…**. Met de knoppen bovenin wissel je tussen je teams.
 
-**Fonts delen:** sleep fontbestanden of mappen in het vak onder **Team**, of gebruik onder **Fonts** het knopje met de
+**Fonts delen:** klik op het vak onder **Team** en kies fonts (of sleep ze erin), of gebruik onder **Fonts** het knopje met de
 twee poppetjes bij een font of familie en kies **Deel met …**.
 
 **Klantmappen:** zet de fonts van een klant bij elkaar in een map.
 
 - Maak een klant via **Team → ··· → Nieuwe klant…**, of kies bij het delen onder **Fonts** **Deel met … → Nieuwe klant…**.
-- Sleep fonts of mappen op een klantmap om ze met het team te delen bij die klant.
+- Fonts toevoegen aan een klant: **··· bij de klant → Voeg fonts toe…**. Bij een nieuwe klant opent dat venster
+  meteen. Slepen op een klantmap kan ook, als het Typesetter-venster open blijft.
 - Met het mapje in een fontregel zet je een font of familie bij een (andere) klant, of haal je hem uit de klantmap.
 - Zoek op klantnaam: je ziet dan alle fonts van die klant. Onder **Fonts** kun je ook op klantnaam zoeken.
 - Per klant kun je in één keer exporteren, syncen aan of uit zetten (alleen op jouw Mac), hernoemen, of de klant uit het

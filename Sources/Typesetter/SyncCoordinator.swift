@@ -725,8 +725,8 @@ final class SyncCoordinator: ObservableObject {
                                  default: "", button: L10n.t("Maak klant", "Create client")) else { return }
         if keys.isEmpty {
             if !clientNames(in: team).contains(name) { newClients[team.teamID, default: []].append(name) }
-            message = L10n.t("Sleep fonts op de map \(name) om ze bij deze klant te zetten.",
-                             "Drop fonts onto the \(name) folder to add them to this client.")
+            // Meteen fonts kiezen; wie annuleert, houdt een lege klantmap.
+            afterMenuCloses { [weak self] in self?.addFonts(to: team, client: name) }
         } else {
             setClient(name, keys: keys, in: team)
         }
@@ -738,6 +738,23 @@ final class SyncCoordinator: ObservableObject {
                                  info: L10n.t("Hoe heet de klant?", "What's the client called?"),
                                  default: "", button: L10n.t("Deel", "Share")) else { return }
         share(keys, with: team, client: name)
+    }
+
+    /// Fonts kiezen in een venster en delen met het team, eventueel bij een klant.
+    /// (Slepen vanuit de Finder lukt niet altijd: het menubalkvenster sluit als je naar de Finder gaat.)
+    func addFonts(to team: TeamSummary, client: String?) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.font, .folder]
+        panel.prompt = L10n.t("Deel", "Share")
+        panel.message = client.map { L10n.t("Kies fonts of mappen met fonts voor \($0).", "Choose fonts or folders with fonts for \($0).") }
+            ?? L10n.t("Kies fonts of mappen met fonts om met \(team.name) te delen.",
+                      "Choose fonts or folders with fonts to share with \(team.name).")
+        NSApp.activate()
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        shareFiles(panel.urls, with: team, client: client)
     }
 
     func setClient(_ client: String?, keys: [String], in team: TeamSummary) {
