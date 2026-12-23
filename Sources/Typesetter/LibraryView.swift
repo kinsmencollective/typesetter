@@ -663,26 +663,20 @@ struct LibraryFamilyRow: View {
     var body: some View {
         let isSelected = selected?.family == family.name
         let representative = family.representative
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    if family.fonts.count > 1 {
-                        KDisclosureButton(isExpanded: $isExpanded)
-                    } else {
-                        Color.clear.frame(width: 20, height: 20)
-                    }
-                    Text(family.name).font(KFont.body(15, weight: 600)).foregroundStyle(KColor.ink).lineLimit(1)
-                    Text(family.fonts.count == 1 ? family.fonts[0].style
-                         : L10n.t("\(family.fonts.count) stijlen", "\(family.fonts.count) styles"))
-                        .kText(.small, KColor.inkMuted)
-                        .lineLimit(1)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                if family.fonts.count > 1 {
+                    KDisclosureButton(isExpanded: $isExpanded)
+                } else {
+                    Color.clear.frame(width: 20, height: 20)
                 }
-                SpecimenText(text: sample.isEmpty ? family.name : sample, font: representative, size: size)
-                    .padding(.leading, 28)
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            HStack(spacing: 6) {
+                Text(family.name).font(KFont.body(15, weight: 600)).foregroundStyle(KColor.ink).lineLimit(1)
+                    .layoutPriority(1)
+                Text(family.fonts.count == 1 ? family.fonts[0].style
+                     : L10n.t("\(family.fonts.count) stijlen", "\(family.fonts.count) styles"))
+                    .kText(.small, KColor.inkMuted)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
                 ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
                 if let client = family.fonts.compactMap(\.client).first {
                     SourcePill(text: client, tone: .success, icon: "folder.fill")
@@ -694,9 +688,11 @@ struct LibraryFamilyRow: View {
                     compare.toggle(representative.id)
                 }
             }
+            SpecimenText(text: sample.isEmpty ? family.name : sample, font: representative, size: size)
+                .padding(.leading, 28)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
         .background(isSelected ? KColor.raise : hovering ? KColor.surfaceHover : KColor.card)
         .overlay(alignment: .leading) {
             if isSelected { Rectangle().fill(KColor.ink).frame(width: 3) }
