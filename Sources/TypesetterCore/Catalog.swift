@@ -34,10 +34,16 @@ public struct CatalogFont: Identifiable, Hashable, Sendable {
     /// Teams die dit font leveren, en de klant in dat team.
     public var teamIDs: [String]
     public var client: String?
+    /// Staat aan op deze Mac (`false`: uitgezet door Typesetter, alleen hier te zien).
+    public var active: Bool
+    /// De sleutel waarmee Typesetter het font beheert (`nil`: Typesetter beheert het niet).
+    public var managedKey: String?
 
     public init(postScriptName: String, displayName: String, family: String, style: String, path: String,
                 source: FontSource, kind: FontKind, weight: Double = 0, italic: Bool = false, variable: Bool = false,
-                teamIDs: [String] = [], client: String? = nil) {
+                teamIDs: [String] = [], client: String? = nil, active: Bool = true, managedKey: String? = nil) {
+        self.active = active
+        self.managedKey = managedKey
         self.postScriptName = postScriptName
         self.displayName = displayName
         self.family = family
@@ -68,6 +74,14 @@ public struct CatalogFamily: Identifiable, Hashable, Sendable {
             ?? fonts.first { !$0.italic }
             ?? fonts[0]
     }
+
+    /// Sleutels van de stijlen die Typesetter beheert (die je aan en uit kunt zetten).
+    public var managedKeys: [String] {
+        fonts.compactMap(\.managedKey).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// Minstens één stijl staat aan.
+    public var isActive: Bool { fonts.contains(where: \.active) }
 
     /// Bronnen in deze familie (meestal één).
     public var sources: [FontSource] {
@@ -100,6 +114,8 @@ public struct CatalogFilter: Equatable, Sendable {
         case collection(name: String, members: [String])
         /// Het overzicht met problemen: geen lijst met fonts.
         case problems
+        /// Fonts die op deze Mac uit staan.
+        case disabled
     }
 
     public var scope: Scope = .all
@@ -120,6 +136,7 @@ public struct CatalogFilter: Equatable, Sendable {
         case .client(let name): guard font.client == name else { return false }
         case .collection(_, let members): guard Self.isMember(font, of: members) else { return false }
         case .problems: return false
+        case .disabled: guard !font.active else { return false }
         }
         if let kind, font.kind != kind { return false }
         let query = search.trimmingCharacters(in: .whitespaces)

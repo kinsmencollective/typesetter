@@ -199,11 +199,13 @@ public struct LocalState: Codable, Equatable, Sendable {
     public var collections: [String: CollectionRecord] = [:]
     /// De sync-modus zoals deze Mac hem laatst kende (`nil`: samenvoegen).
     public var mode: SyncMode?
+    /// Fonts die op deze Mac uit staan: sleutel → bestanden in de map met uitgezette fonts.
+    public var disabled: [String: [String]] = [:]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case records, localPaths, excluded, trash, completedFirstSync, teams, teamKeys, collections, mode
+        case records, localPaths, excluded, trash, completedFirstSync, teams, teamKeys, collections, mode, disabled
     }
 
     // Oudere versies van dit bestand missen velden; die krijgen dan hun standaardwaarde.
@@ -218,6 +220,7 @@ public struct LocalState: Codable, Equatable, Sendable {
         teamKeys = try c.decodeIfPresent([String: [String: String]].self, forKey: .teamKeys) ?? [:]
         collections = try c.decodeIfPresent([String: CollectionRecord].self, forKey: .collections) ?? [:]
         mode = try c.decodeIfPresent(SyncMode.self, forKey: .mode)
+        disabled = try c.decodeIfPresent([String: [String]].self, forKey: .disabled) ?? [:]
     }
 }
 
@@ -238,11 +241,17 @@ public struct FontSummary: Identifiable, Equatable, Sendable {
     public var localOnly: Bool
     /// In de lijst van een team: de klant waar het font bij hoort.
     public var client: String?
+    /// Staat op deze Mac uit (niet in de Fonts-map, dus niet in je apps).
+    public var disabled: Bool
+    /// Alleen bij uitgezette fonts: waar het bestand nu staat.
+    public var path: String?
 
     public init(key: String, displayName: String, family: String, versionString: String, fileName: String,
                 excluded: Bool, teamIDs: [String] = [], inPersonal: Bool = true, localOnly: Bool = false,
-                client: String? = nil) {
+                client: String? = nil, disabled: Bool = false, path: String? = nil) {
         self.client = client
+        self.disabled = disabled
+        self.path = path
         self.key = key
         self.displayName = displayName
         self.family = family

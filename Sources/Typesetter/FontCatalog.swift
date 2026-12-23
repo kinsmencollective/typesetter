@@ -22,6 +22,20 @@ final class FontCatalog: ObservableObject {
     nonisolated static var fontsFolder: String { NSHomeDirectory() + "/Library/Fonts/" }
     /// Team en klant per PostScript-naam, uit de sync.
     private var teamInfo: [String: (teamIDs: [String], client: String?)] = [:]
+    /// Sleutel van elk font dat Typesetter beheert, per PostScript-naam.
+    private var managed: [String: String] = [:]
+    /// Wat CoreText als actief font ziet, en de fonts die Typesetter op deze Mac heeft uitgezet.
+    private var scanned: [CatalogFont] = []
+    private var disabledFonts: [CatalogFont] = []
+    /// Uitgezette bestanden die alleen binnen Typesetter geladen zijn (voor de voorbeelden).
+    private var registered: Set<String> = []
+    /// Net aan- of uitgezet, nog niet verwerkt door de sync: sleutel → aan.
+    @Published private(set) var pending: [String: Bool] = [:]
+    /// Melding na aan- of uitzetten (bijvoorbeeld een fout).
+    @Published var message: String?
+
+    /// Waar Typesetter uitgezette fonts bewaart (zoals `SyncConfiguration.disabledDirectory`).
+    nonisolated static var disabledFolder: String { Paths.support.appendingPathComponent("Uitgezet").path + "/" }
 
     init() {
         // Komt er een font bij of gaat er een weg, dan opnieuw inlezen.
@@ -55,7 +69,7 @@ final class FontCatalog: ObservableObject {
         }
         guard !checking else { checkAgain = true; return }
         checking = true
-        let catalog = fonts, duplicates = duplicateFiles, unreadable = unreadable
+        let catalog = fonts.filter(\.active), duplicates = duplicateFiles, unreadable = unreadable
         Task.detached(priority: .utility) {
             let copies = Self.scanCopies(home: NSHomeDirectory(), catalog: catalog)
             let found = FontIssueFinder.find(copies: copies, duplicateFiles: duplicates,
@@ -156,11 +170,88 @@ final class FontCatalog: ObservableObject {
 
     func update(localFonts: [FontSummary]) {
         var info: [String: (teamIDs: [String], client: String?)] = [:]
-        for font in localFonts where !font.teamIDs.isEmpty {
-            for ps in font.key.split(separator: "+") { info[String(ps)] = (font.teamIDs, font.client) }
+        var managed: [String: String] = [:]
+        for font in localFonts {
+            for ps in font.key.split(separator: "+") {
+                managed[String(ps)] = font.key
+                if !font.teamIDs.isEmpty { info[String(ps)] = (font.teamIDs, font.client) }
+            }
         }
         teamInfo = info
-        fonts = fonts.map(enriched)
+        self.managed = managed
+
+        // Uitgezette fonts: alleen binnen Typesetter laden, zodat je ze kunt bekijken. Andere apps zien ze niet.
+        var list: [CatalogFont] = []
+        var paths = Set<String>()
+        for font in localFonts where font.disabled {
+            guard let path = font.path else {
+                // Demo: geen bestand, alleen de naam.
+                list.append(CatalogFont(postScriptName: FontPreview.postScriptName(ofKey: font.key), displayName: font.displayName,
+                                        family: font.family, style: font.displayName.replacingOccurrences(of: font.family + " ", with: ""),
+                                        path: "", source: .mine, kind: .unknown, active: false, managedKey: font.key))
+                continue
+            }
+            paths.insert(path)
+            let url = URL(fileURLWithPath: path)
+            if !registered.contains(path) {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+                registered.insert(path)
+                FontPreview.clearCache()
+            }
+            let descriptors = (CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor]) ?? []
+            list += descriptors.compactMap { Self.catalogFont($0, path: path, home: NSHomeDirectory()) }.map {
+                var font = $0
+                font.source = .mine
+                font.active = false
+                return font
+            }
+        }
+        for path in registered.subtracting(paths) { release(path) }
+        disabledFonts = list
+        pending = [:]
+        publish()
+    }
+
+    /// Haalt een uitgezet bestand weer uit Typesetter, vóórdat het terug naar de Fonts-map gaat.
+    private func release(_ path: String) {
+        CTFontManagerUnregisterFontsForURL(URL(fileURLWithPath: path) as CFURL, .process, nil)
+        registered.remove(path)
+        FontPreview.clearCache()
+    }
+
+    /// Zet fonts aan of uit (via de sync). Het knopje springt meteen om; de lijst volgt na de sync-ronde.
+    @discardableResult
+    func setActive(_ keys: [String], _ on: Bool, coordinator: SyncCoordinator) async -> String? {
+        guard !keys.isEmpty else { return nil }
+        if on {
+            for font in disabledFonts where font.managedKey.map(keys.contains) == true && !font.path.isEmpty { release(font.path) }
+        }
+        for key in keys { pending[key] = on }
+        let result = await coordinator.setActive(keys, on)
+        if result != nil { pending = [:] }
+        if let result, !result.isEmpty { message = result }
+        return result
+    }
+
+    /// Staat een font aan, met wat net is omgezet meegerekend.
+    func isActive(_ font: CatalogFont) -> Bool {
+        guard let key = font.managedKey else { return font.active }
+        return pending[key] ?? activeKeys[key] ?? font.active
+    }
+
+    func isActive(_ family: CatalogFamily) -> Bool {
+        family.fonts.contains { isActive($0) }
+    }
+
+    /// Per beheerd font: staat het aan (volgens de laatste stand van de lijst).
+    private var activeKeys: [String: Bool] = [:]
+
+    private func publish() {
+        let all = (scanned + disabledFonts).map(enriched)
+        var active: [String: Bool] = [:]
+        for font in all { if let key = font.managedKey { active[key] = (active[key] ?? false) || font.active } }
+        activeKeys = active
+        fonts = all
     }
 
     func reload() {
@@ -169,7 +260,9 @@ final class FontCatalog: ObservableObject {
         Task.detached(priority: .userInitiated) {
             let scanned = Self.scan(home: NSHomeDirectory())
             await MainActor.run {
-                self.fonts = scanned.map(self.enriched)
+                self.scanned = scanned
+                FontPreview.clearCache()
+                self.publish()
                 self.loading = false
                 self.checkProblems()
                 SyncLog.write("bibliotheek ingelezen: \(scanned.count) fonts")
@@ -179,41 +272,50 @@ final class FontCatalog: ObservableObject {
 
     private func enriched(_ font: CatalogFont) -> CatalogFont {
         var font = font
+        guard font.source == .mine else { return font }
         let info = teamInfo[font.postScriptName]
         font.teamIDs = info?.teamIDs ?? []
         font.client = info?.client
+        font.managedKey = managed[font.postScriptName]
         return font
     }
 
     nonisolated static func scan(home: String) -> [CatalogFont] {
         let collection = CTFontCollectionCreateFromAvailableFonts(nil)
         guard let descriptors = CTFontCollectionCreateMatchingFontDescriptors(collection) as? [CTFontDescriptor] else { return [] }
+        let disabled = disabledFolder
         var result: [CatalogFont] = []
         result.reserveCapacity(descriptors.count)
         for d in descriptors {
-            func attribute<T>(_ key: CFString) -> T? { CTFontDescriptorCopyAttribute(d, key) as? T }
-            guard let ps: String = attribute(kCTFontNameAttribute),
-                  let family: String = attribute(kCTFontFamilyNameAttribute),
-                  !ps.hasPrefix("."), !family.hasPrefix(".") else { continue }
-            let url: URL? = attribute(kCTFontURLAttribute)
+            let url = CTFontDescriptorCopyAttribute(d, kCTFontURLAttribute) as? URL
             let path = url?.path ?? ""
-            let traits: [String: Any] = attribute(kCTFontTraitsAttribute) ?? [:]
-            let symbolic = (traits[kCTFontSymbolicTrait as String] as? NSNumber)?.uint32Value ?? 0
-            let weight = (traits[kCTFontWeightTrait as String] as? NSNumber)?.doubleValue ?? 0
-            let axes: [Any]? = attribute(kCTFontVariationAxesAttribute)
-            result.append(CatalogFont(
-                postScriptName: ps,
-                displayName: attribute(kCTFontDisplayNameAttribute) ?? ps,
-                family: family,
-                style: attribute(kCTFontStyleNameAttribute) ?? "",
-                path: path,
-                source: CatalogClassifier.source(path: path, home: home),
-                kind: CatalogClassifier.kind(symbolicTraits: symbolic, name: family),
-                weight: weight,
-                italic: symbolic & CTFontSymbolicTraits.traitItalic.rawValue != 0,
-                variable: !(axes ?? []).isEmpty))
+            // Uitgezette fonts laadt Typesetter alleen voor zichzelf: die komen apart in de lijst.
+            guard !path.hasPrefix(disabled), let font = catalogFont(d, path: path, home: home) else { continue }
+            result.append(font)
         }
         return result
+    }
+
+    nonisolated static func catalogFont(_ d: CTFontDescriptor, path: String, home: String) -> CatalogFont? {
+        func attribute<T>(_ key: CFString) -> T? { CTFontDescriptorCopyAttribute(d, key) as? T }
+        guard let ps: String = attribute(kCTFontNameAttribute),
+              let family: String = attribute(kCTFontFamilyNameAttribute),
+              !ps.hasPrefix("."), !family.hasPrefix(".") else { return nil }
+        let traits: [String: Any] = attribute(kCTFontTraitsAttribute) ?? [:]
+        let symbolic = (traits[kCTFontSymbolicTrait as String] as? NSNumber)?.uint32Value ?? 0
+        let weight = (traits[kCTFontWeightTrait as String] as? NSNumber)?.doubleValue ?? 0
+        let axes: [Any]? = attribute(kCTFontVariationAxesAttribute)
+        return CatalogFont(
+            postScriptName: ps,
+            displayName: attribute(kCTFontDisplayNameAttribute) ?? ps,
+            family: family,
+            style: attribute(kCTFontStyleNameAttribute) ?? "",
+            path: path,
+            source: CatalogClassifier.source(path: path, home: home),
+            kind: CatalogClassifier.kind(symbolicTraits: symbolic, name: family),
+            weight: weight,
+            italic: symbolic & CTFontSymbolicTraits.traitItalic.rawValue != 0,
+            variable: !(axes ?? []).isEmpty)
     }
 }
 

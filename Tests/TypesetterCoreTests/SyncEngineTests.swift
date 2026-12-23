@@ -360,3 +360,120 @@ extension SyncEngineTests {
         XCTAssertEqual(b.files(), ["Aeonik-Regular.otf"])
     }
 }
+
+extension SyncEngineTests {
+    private var disabledFolder: URL { a.engine.config.disabledDirectory }
+
+    private func disabledFiles() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: disabledFolder.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+    }
+
+    func testDisablingKeepsFontEverywhereElseAndEnablingBringsItBack() throws {
+        try a.add("Aeonik-Bold.otf", TestFont.make("Aeonik-Bold"))
+        try a.sync(); try b.sync()
+
+        XCTAssertEqual(try a.engine.setDisabled(["Aeonik-Bold"], true), ["Aeonik-Bold"])
+        XCTAssertEqual(a.files(), [])
+        XCTAssertEqual(disabledFiles(), ["Aeonik-Bold.otf"])
+
+        let ra = try a.sync()
+        XCTAssertTrue(ra.removed.isEmpty)
+        XCTAssertTrue(ra.installed.isEmpty, "een uitgezet font komt niet vanzelf terug")
+        XCTAssertEqual(a.files(), [])
+        XCTAssertEqual(ra.localFonts.map(\.key), ["Aeonik-Bold"])
+        XCTAssertEqual(ra.localFonts.first?.disabled, true)
+        XCTAssertTrue(ra.trash.isEmpty, "uitzetten is geen verwijderen")
+        let rb = try b.sync()
+        XCTAssertFalse(rb.changedThisMac, "de andere Mac merkt niets")
+        XCTAssertEqual(b.files(), ["Aeonik-Bold.otf"])
+
+        XCTAssertEqual(try a.engine.setDisabled(["Aeonik-Bold"], false), ["Aeonik-Bold"])
+        XCTAssertEqual(a.files(), ["Aeonik-Bold.otf"])
+        XCTAssertEqual(disabledFiles(), [])
+        let ra2 = try a.sync()
+        XCTAssertFalse(ra2.changedThisMac)
+        XCTAssertTrue(ra2.uploaded.isEmpty)
+        XCTAssertEqual(ra2.localFonts.first?.disabled, false)
+        XCTAssertFalse(try b.sync().changedThisMac)
+    }
+
+    func testNewerVersionArrivesWhenFontIsTurnedBackOn() throws {
+        try a.add("X.otf", TestFont.make("X", version: "Version 1.000", revision: 1))
+        try a.sync(); try b.sync()
+        try a.engine.setDisabled(["X"], true)
+        try a.sync()
+
+        try b.remove("X.otf")
+        try b.add("X.otf", TestFont.make("X", version: "Version 2.000", revision: 2))
+        try b.sync()
+        let ra = try a.sync()
+        XCTAssertTrue(ra.installed.isEmpty && ra.replaced.isEmpty, "uit blijft uit")
+        XCTAssertEqual(a.files(), [])
+
+        try a.engine.setDisabled(["X"], false)
+        let ra2 = try a.sync()
+        XCTAssertEqual(ra2.replaced, ["Test Family X"])
+        XCTAssertEqual(a.data("X.otf"), b.data("X.otf"))
+        XCTAssertFalse(try b.sync().changedThisMac, "de oude versie gaat niet terug naar de andere Mac")
+        XCTAssertEqual(try FontParser.parse(b.data("X.otf")!).versionString, "Version 2.000")
+    }
+
+    func testDeletingElsewhereAlsoRemovesTheDisabledCopy() throws {
+        try a.add("X.otf", TestFont.make("X"))
+        try a.sync(); try b.sync()
+        try a.engine.setDisabled(["X"], true)
+        try a.sync()
+        try b.remove("X.otf")
+        try b.sync()
+        let ra = try a.sync()
+        XCTAssertEqual(ra.removed, ["Test Family X"])
+        XCTAssertEqual(disabledFiles(), [])
+        XCTAssertTrue(ra.localFonts.isEmpty)
+    }
+
+    func testThrowingAwayADisabledFontDeletesIt() throws {
+        try a.add("X.otf", TestFont.make("X"))
+        try a.sync(); try b.sync()
+        try a.engine.setDisabled(["X"], true)
+        try a.sync()
+        try FileManager.default.removeItem(at: disabledFolder.appendingPathComponent("X.otf"))
+        try a.sync()
+        let rb = try b.sync()
+        XCTAssertEqual(rb.removed, ["Test Family X"])
+    }
+
+    func testDisabledTeamFontStaysATeamFont() throws {
+        let team = world.root.appendingPathComponent("iCloud/Kinsmen")
+        try a.engine.joinTeam(folder: team, createWithName: "Kinsmen")
+        try b.engine.joinTeam(folder: team)
+        try a.add("Brand.otf", TestFont.make("Brand-Regular"))
+        try a.sync()
+        let teamID = try XCTUnwrap(a.engine.loadState().teams.first?.teamID)
+        try a.engine.share(["Brand-Regular"], withTeam: teamID)
+        try a.remove("Brand.otf")
+        try a.engine.setExcluded(["Brand-Regular"], false)
+        try a.sync(); try b.sync()
+        XCTAssertEqual(b.files(), ["Brand.otf"])
+
+        try b.engine.setDisabled(["Brand-Regular"], true)
+        let rb = try b.sync()
+        XCTAssertEqual(b.files(), [])
+        XCTAssertEqual(rb.localFonts.first?.teamIDs, [teamID])
+        try b.engine.setDisabled(["Brand-Regular"], false)
+        let rb2 = try b.sync()
+        XCTAssertTrue(rb2.uploaded.isEmpty, "weer aan: nog steeds een teamfont, niet persoonlijk")
+        XCTAssertEqual(b.engine.loadState().records["Brand-Regular"]?.present ?? false, false)
+    }
+}
+
+extension SyncEngineTests {
+    func testDisabledFontCanBeExported() throws {
+        try a.add("X.otf", TestFont.make("X"))
+        try a.sync()
+        try a.engine.setDisabled(["X"], true)
+        let out = world.root.appendingPathComponent("export")
+        let result = try a.engine.export(["X"], to: out)
+        XCTAssertEqual(result.files.map(\.lastPathComponent), ["X.otf"])
+        XCTAssertTrue(result.missing.isEmpty)
+    }
+}

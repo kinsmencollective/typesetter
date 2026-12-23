@@ -31,6 +31,7 @@ actor SyncWorker {
     func useMergeMode() throws { try engine.useMergeMode() }
     func removeLocalOnlyFonts(_ keys: [String]) throws -> [String] { try engine.removeLocalOnlyFonts(keys) }
     func removeDuplicateFiles(_ paths: [String]) throws -> [String] { try engine.removeDuplicateFiles(paths) }
+    func setDisabled(_ keys: [String], _ disabled: Bool) throws -> [String] { try engine.setDisabled(keys, disabled) }
 }
 
 /// Bepaalt wanneer er gesynct wordt en houdt bij wat de app laat zien.
@@ -252,6 +253,7 @@ final class SyncCoordinator: ObservableObject {
             FontCollections.update(for: r.teams)
             runTestHookShareAll(r)
             runTestHookExport(r)
+            runTestHookToggle(r)
             if notificationsEnabled, let summary = L10n.summary(r) {
                 let names = L10n.names(r.installed + r.replaced + r.removed)
                 Notifier.post(title: "Typesetter", body: names.isEmpty ? summary : "\(summary): \(names)")
@@ -451,6 +453,31 @@ final class SyncCoordinator: ObservableObject {
         }
     }
 
+    /// Alleen voor de automatische test op GitHub: fonts die met "E2E-Toggle" beginnen uitzetten, en 40 seconden
+    /// later weer aanzetten.
+    private var toggleStage = 0
+
+    private func runTestHookToggle(_ r: SyncReport) {
+        guard ProcessInfo.processInfo.environment["TYPESETTER_E2E_TOGGLE"] == "1" else { return }
+        let fonts = r.localFonts.filter { $0.fileName.hasPrefix("E2E-Toggle") }
+        guard !fonts.isEmpty else { return }
+        let keys = fonts.map(\.key)
+        if toggleStage == 0, fonts.allSatisfy({ !$0.disabled }) {
+            toggleStage = 1
+            SyncLog.write("e2e-toggle: uitzetten")
+            Task { _ = await setActive(keys, false) }
+        } else if toggleStage == 1, fonts.allSatisfy(\.disabled) {
+            toggleStage = 2
+            SyncLog.write("e2e-toggle: staat uit, over 40 s weer aan")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 40) {
+                Task { @MainActor in
+                    SyncLog.write("e2e-toggle: aanzetten")
+                    _ = await self.setActive(keys, true)
+                }
+            }
+        }
+    }
+
     /// Alleen voor de automatische test op GitHub: alle fonts op deze Mac als zip exporteren, zonder vensters.
     private var didExportForTest = false
 
@@ -560,6 +587,27 @@ final class SyncCoordinator: ObservableObject {
         }
     }
 
+    /// Zet fonts op deze Mac aan of uit. Uit: weg uit je apps, maar ze blijven in je bibliotheek en op je andere Macs.
+    /// - Returns: een foutmelding, of `nil`.
+    func setActive(_ keys: [String], _ on: Bool) async -> String? {
+        guard !keys.isEmpty else { return nil }
+        if !on && keys.count > 20 {
+            guard confirm(L10n.t("\(L10n.fonts(keys.count)) uitzetten?", "Turn off \(L10n.fonts(keys.count))?"),
+                          L10n.t("Ze verdwijnen op deze Mac uit je apps. Ze blijven in je bibliotheek en op je andere Mac, en je zet ze hier met één klik weer aan.",
+                                 "They disappear from your apps on this Mac. They stay in your library and on your other Mac, and you can turn them back on here with one click."),
+                          button: L10n.t("Zet uit", "Turn off")) else { return "" }
+        }
+        guard let worker else { return nil }
+        do {
+            let changed = try await worker.setDisabled(keys, !on)
+            SyncLog.write("\(on ? "aangezet" : "uitgezet"): \(changed.count) fonts")
+            syncNow()
+            return nil
+        } catch {
+            return L10n.describe(error)
+        }
+    }
+
     /// Ruimt extra exemplaren van fonts in je Fonts-map op (naar de Prullenmand), na een vraag.
     /// - Parameter relativePaths: paden relatief aan de Fonts-map.
     /// - Returns: een melding voor in het bibliotheekvenster, of `nil` als er niets gebeurd is.
@@ -627,6 +675,12 @@ final class SyncCoordinator: ObservableObject {
             for i in extra.indices { extra[i].localOnly = true }
             r.localFonts = extra + r.localFonts
             r.localOnly = extra.map(\.displayName)
+        }
+        if ProcessInfo.processInfo.environment["TYPESETTER_LIBRARY_DEMO_DISABLED"] == "1" {
+            // Uitgezette fonts in de bibliotheek.
+            for i in r.localFonts.indices where ["Brand Sans", "Archivo ExtraCondensed", "Abril Fatface"].contains(r.localFonts[i].family) {
+                r.localFonts[i].disabled = true
+            }
         }
         r.collectionCount = 2
         r.collections = ["Huisstijl": ["family:Aeonik", "family:Brand Sans"], "Modern": ["family:Futura", "family:Optima"]]

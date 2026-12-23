@@ -346,6 +346,7 @@ struct FontRow: View {
         var parts: [String] = inFamily ? [] : [font.family]
         if !font.versionString.isEmpty { parts.append(font.versionString) }
         if font.excluded { parts.append(L10n.t("niet syncen", "not synced")) }
+        if font.disabled { parts.append(L10n.t("uitgezet", "turned off")) }
         if font.localOnly { parts.append(L10n.t("alleen lokaal", "this Mac only")) }
         parts += font.teamIDs.map { coordinator.teamName($0) }
         if let client = font.client { parts.append(client) }

@@ -120,6 +120,11 @@ struct LibraryView: View {
             cardHeader(families)
             switch mode {
             case .fonts:
+                if let message = catalog.message {
+                    KCallout(tone: .danger, systemImage: "exclamationmark.triangle", text: message) {
+                        Button(L10n.t("Oké", "OK")) { catalog.message = nil }.buttonStyle(.kinsmen(.ghost, .sm))
+                    }
+                }
                 toolbar(kinds: true)
                 HStack(alignment: .top, spacing: 16) {
                     fontList(families)
@@ -153,6 +158,19 @@ struct LibraryView: View {
                 .foregroundStyle(KColor.ink)
                 .lineLimit(1)
             KCountPill(text: countText(families))
+            let keys = families.flatMap(\.managedKeys)
+            if !keys.isEmpty && filter.scope != .all {
+                KIconMenu(systemImage: "power", help: L10n.t("Alles aan- of uitzetten", "Turn all on or off"), bordered: true) {
+                    KMenuButton(L10n.t("Zet alles aan (\(L10n.fonts(keys.count)))", "Turn all on (\(L10n.fonts(keys.count)))")) {
+                        Task { await catalog.setActive(keys, true, coordinator: coordinator) }
+                    }
+                    KMenuButton(L10n.t("Zet alles uit (\(L10n.fonts(keys.count)))", "Turn all off (\(L10n.fonts(keys.count)))")) {
+                        Task { await catalog.setActive(keys, false, coordinator: coordinator) }
+                    }
+                    KMenuNote(L10n.t("Uit: weg uit je apps op deze Mac. Blijft in je bibliotheek en op je andere Mac.",
+                                     "Off: gone from your apps on this Mac. Stays in your library and on your other Mac."))
+                }
+            }
             Spacer(minLength: 12)
             KSegmented(selection: $mode, options: [
                 (LibraryMode.fonts, L10n.t("Fonts", "Fonts")),
@@ -172,6 +190,7 @@ struct LibraryView: View {
         case .client(let name): return name
         case .collection(let name, _): return name
         case .problems: return L10n.t("Problemen", "Problems")
+        case .disabled: return L10n.t("Uitgezet", "Turned off")
         }
     }
 
@@ -309,6 +328,7 @@ struct LibraryView: View {
         case "compare": mode = .compare
         case "glyphs": mode = .glyphs
         case "problems": filter.scope = .problems
+        case "disabled": filter.scope = .disabled
         default: break
         }
     }
@@ -369,7 +389,8 @@ struct LibraryFooter: View {
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
             Text("·").foregroundStyle(KChrome.muted)
-            Text(L10n.t("\(catalog.fonts.count) fonts actief op deze Mac", "\(catalog.fonts.count) fonts active on this Mac"))
+            let active = catalog.fonts.filter(\.active).count
+            Text(L10n.t("\(active) fonts actief op deze Mac", "\(active) fonts active on this Mac"))
                 .font(KFont.body(13, weight: 500))
                 .foregroundStyle(KChrome.muted)
             Spacer()
@@ -448,12 +469,13 @@ struct LibrarySidebar: View {
                 item(.source(.system), "apple.logo", L10n.t("Systeem", "System"), count { $0.source == .system })
                 item(.source(.adobe), "a.square", "Adobe Fonts", count { $0.source == .adobe })
                 item(.source(.other), "tray", L10n.t("Overig", "Other"), count { $0.source == .other })
+                item(.disabled, "moon", L10n.t("Uitgezet", "Turned off"), count { !$0.active })
+                    .padding(.top, 10)
                 SidebarItem(icon: "exclamationmark.triangle", title: L10n.t("Problemen", "Problems"),
                             count: catalog.issues.count, isSelected: filter.scope == .problems,
                             warning: !catalog.issues.isEmpty) {
                     filter.scope = .problems
                 }
-                .padding(.top, 10)
 
                 let clients = Array(Set(catalog.fonts.compactMap(\.client))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
                 if !clients.isEmpty {
@@ -666,10 +688,11 @@ struct SpecimenText: View {
     let font: CatalogFont
     let size: Double
     var lines = 1
+    var dimmed = false
 
     var body: some View {
-        if let ns = FontPreview.font(postScriptName: font.postScriptName, family: "", covering: text, size: CGFloat(size)) {
-            Text(text).font(Font(ns)).foregroundStyle(KColor.ink).lineLimit(lines)
+        if let ns = FontPreview.font(postScriptName: font.postScriptName, family: font.family, covering: text, size: CGFloat(size)) {
+            Text(text).font(Font(ns)).foregroundStyle(dimmed ? KColor.inkMuted.opacity(0.6) : KColor.ink).lineLimit(lines)
         } else {
             HStack(spacing: 6) {
                 Text(text).font(KFont.body(min(size, 20))).foregroundStyle(KColor.inkMuted).lineLimit(1)
@@ -681,6 +704,22 @@ struct SpecimenText: View {
                                  "This font doesn't have the characters of this text. Type text in its own script."))
             }
         }
+    }
+}
+
+/// Aan/uit op deze Mac voor fonts die Typesetter beheert.
+struct ActiveSwitch: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    @EnvironmentObject private var catalog: FontCatalog
+    let isOn: Bool
+    let keys: [String]
+
+    var body: some View {
+        KSwitch(isOn: Binding(get: { isOn }, set: { on in
+            Task { await catalog.setActive(keys, on, coordinator: coordinator) }
+        }))
+        .help(isOn ? L10n.t("Aan: staat in je apps. Klik om uit te zetten op deze Mac.", "On: in your apps. Click to turn off on this Mac.")
+              : L10n.t("Uit op deze Mac. Klik om weer aan te zetten.", "Off on this Mac. Click to turn back on."))
     }
 }
 
@@ -696,9 +735,12 @@ struct LibraryFamilyRow: View {
     @Binding var compare: CompareList
     @State private var hovering = false
 
+    @EnvironmentObject private var catalog: FontCatalog
+
     var body: some View {
         let isSelected = selected?.family == family.name
         let representative = family.representative
+        let active = catalog.isActive(family)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 if family.fonts.count > 1 {
@@ -720,11 +762,15 @@ struct LibraryFamilyRow: View {
                     SourcePill(text: coordinator.teamName(team), tone: .success, icon: "person.2.fill")
                 }
                 if family.fonts.contains(where: \.variable) { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+                if !active { SourcePill(text: L10n.t("Uit", "Off"), tone: .outline, icon: "moon.fill") }
                 CompareToggle(isOn: compare.contains(representative.id), disabled: compare.isFull) {
                     compare.toggle(representative.id)
                 }
+                if !family.managedKeys.isEmpty {
+                    ActiveSwitch(isOn: active, keys: family.managedKeys)
+                }
             }
-            SpecimenText(text: sample.isEmpty ? family.name : sample, font: representative, size: size)
+            SpecimenText(text: sample.isEmpty ? family.name : sample, font: representative, size: size, dimmed: !active)
                 .padding(.leading, 28)
         }
         .padding(.horizontal, 20)
@@ -740,6 +786,7 @@ struct LibraryFamilyRow: View {
 }
 
 struct LibraryFontRow: View {
+    @EnvironmentObject private var catalog: FontCatalog
     let font: CatalogFont
     let sample: String
     let size: Double
@@ -751,10 +798,14 @@ struct LibraryFontRow: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(font.style.isEmpty ? font.displayName : font.style).kText(.caption, KColor.inkMuted)
-                SpecimenText(text: sample.isEmpty ? font.displayName : sample, font: font, size: max(12, size * 0.75))
+                SpecimenText(text: sample.isEmpty ? font.displayName : sample, font: font, size: max(12, size * 0.75),
+                             dimmed: !catalog.isActive(font))
             }
             Spacer(minLength: 8)
             CompareToggle(isOn: compare.contains(font.id), disabled: compare.isFull) { compare.toggle(font.id) }
+            if let key = font.managedKey {
+                ActiveSwitch(isOn: catalog.isActive(font), keys: [key])
+            }
         }
         .padding(.leading, 48)
         .padding(.trailing, 20)
@@ -1023,6 +1074,7 @@ struct GlyphCell: View {
 
 struct FontDetailPanel: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
+    @EnvironmentObject private var catalog: FontCatalog
     let font: CatalogFont
     let sample: String
     let isCompared: Bool
@@ -1052,6 +1104,8 @@ struct FontDetailPanel: View {
 
                 specimenBox
 
+                if let key = font.managedKey { activeCard(key) }
+
                 actions
 
                 if let d = details {
@@ -1070,9 +1124,27 @@ struct FontDetailPanel: View {
         }
     }
 
+    private func activeCard(_ key: String) -> some View {
+        let on = catalog.isActive(font)
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(on ? L10n.t("Aan op deze Mac", "On on this Mac") : L10n.t("Uit op deze Mac", "Off on this Mac")).kText(.bodyMedium)
+                Text(on ? L10n.t("Staat in al je apps.", "Available in all your apps.")
+                        : L10n.t("Alleen hier te zien. Blijft in je bibliotheek en op je andere Mac.",
+                                 "Only visible here. Stays in your library and on your other Mac."))
+                    .kText(.caption, KColor.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            ActiveSwitch(isOn: on, keys: [key])
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+    }
+
     private var specimenBox: some View {
         Group {
-            if let ns = FontPreview.font(postScriptName: font.postScriptName, family: "",
+            if let ns = FontPreview.font(postScriptName: font.postScriptName, family: font.family,
                                          covering: specimen.replacingOccurrences(of: "\n", with: ""), size: 32) {
                 Text(specimen).font(Font(ns)).foregroundStyle(KColor.ink)
                     .fixedSize(horizontal: false, vertical: true)

@@ -11,6 +11,9 @@ enum FontPreview {
 
     private static var cache: [String: NSFont?] = [:]
 
+    /// Na het laden of loslaten van een font: opnieuw kijken.
+    static func clearCache() { cache = [:] }
+
     /// De PostScript-naam uit een font-sleutel (bij een .ttc staan er meer, gescheiden door "+").
     static func postScriptName(ofKey key: String) -> String {
         String(key.split(separator: "+").first ?? Substring(key))

@@ -14,11 +14,14 @@ public struct SyncConfiguration {
     /// Een bestand in de bibliotheek waar niemand meer naar verwijst, wordt pas na deze tijd opgeruimd.
     /// Zo ruimen we nooit een bestand op dat een andere Mac net heeft geüpload.
     public var cleanupGracePeriod: TimeInterval = 24 * 3600
+    /// Waar uitgezette fonts staan (buiten de Fonts-map, dus niet actief): naast het state-bestand.
+    public var disabledDirectory: URL
 
     public init(fontsDirectory: URL, libraryRoot: URL, stateFile: URL, deviceID: String, deviceName: String) {
         self.fontsDirectory = fontsDirectory
         self.libraryRoot = libraryRoot
         self.stateFile = stateFile
+        disabledDirectory = stateFile.deletingLastPathComponent().appendingPathComponent("Uitgezet")
         self.deviceID = deviceID
         self.deviceName = deviceName
     }
@@ -65,6 +68,7 @@ public final class SyncEngine {
     /// De persoonlijke bibliotheek.
     public let store: LibraryStore
     private let scanner = FontScanner()
+    private let disabledScanner = FontScanner()
     private let clock: () -> Timestamp
     private let moveToTrash: @Sendable (URL) throws -> Void
     private let requestDownload: @Sendable (URL) -> Void
@@ -202,6 +206,78 @@ public final class SyncEngine {
         return removed
     }
 
+    /// Zet fonts op deze Mac uit of weer aan. Een uitgezet font gaat uit de Fonts-map naar een aparte map, zodat
+    /// apps het niet meer tonen. Het blijft in je bibliotheek en op je andere Macs; Typesetter slaat het op deze
+    /// Mac over tot je het weer aanzet.
+    /// - Returns: de sleutels van de fonts die veranderd zijn.
+    @discardableResult
+    public func setDisabled(_ keys: [String], _ disabled: Bool) throws -> [String] {
+        var state = loadState()
+        var changed: [String] = []
+        if disabled {
+            let scan = scanner.scan(config.fontsDirectory)
+            for key in Set(keys).sorted() where state.disabled[key] == nil {
+                guard let font = scan.fonts[key] else { continue }
+                let files = [font] + (scan.duplicates[key] ?? [])
+                var targets: [String] = []
+                for file in files {
+                    let target = Self.available(file.relativePath, in: config.disabledDirectory, avoiding: targets)
+                    targets.append(target)
+                }
+                // Eerst vastleggen, dan verplaatsen: zo ziet een sync-ronde het nooit als verwijderd.
+                state.disabled[key] = targets
+                try save(state)
+                var moved: [(URL, URL)] = []
+                do {
+                    for (file, target) in zip(files, targets) {
+                        let destination = config.disabledDirectory.appendingPathComponent(target)
+                        try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        try fm.moveItem(at: file.url, to: destination)
+                        moved.append((file.url, destination))
+                    }
+                } catch {
+                    for (original, destination) in moved { try? fm.moveItem(at: destination, to: original) }
+                    state.disabled[key] = nil
+                    try save(state)
+                    throw error
+                }
+                changed.append(key)
+            }
+        } else {
+            for key in Set(keys).sorted() {
+                guard let paths = state.disabled[key] else { continue }
+                for path in paths {
+                    let source = config.disabledDirectory.appendingPathComponent(path)
+                    guard fm.fileExists(atPath: source.path) else { continue }
+                    let target = Self.available(path, in: config.fontsDirectory, avoiding: [])
+                    let destination = config.fontsDirectory.appendingPathComponent(target)
+                    try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try fm.moveItem(at: source, to: destination)
+                }
+                state.disabled[key] = nil
+                try save(state)
+                changed.append(key)
+            }
+        }
+        return changed
+    }
+
+    /// Een vrij pad (relatief) in een map: "Naam.otf", anders "Naam 2.otf", enzovoort.
+    static func available(_ relativePath: String, in folder: URL, avoiding taken: [String]) -> String {
+        let dir = (relativePath as NSString).deletingLastPathComponent
+        let name = (relativePath as NSString).lastPathComponent
+        let ext = (name as NSString).pathExtension
+        let base = (name as NSString).deletingPathExtension
+        var candidate = relativePath
+        var n = 2
+        while taken.contains(candidate) || FileManager.default.fileExists(atPath: folder.appendingPathComponent(candidate).path) {
+            let file = ext.isEmpty ? "\(base) \(n)" : "\(base) \(n).\(ext)"
+            candidate = dir.isEmpty ? file : (dir as NSString).appendingPathComponent(file)
+            n += 1
+        }
+        return candidate
+    }
+
     /// Haalt extra bestanden van hetzelfde font uit de Fonts-map (naar de Prullenmand). Alleen bestanden die de
     /// sync níet gebruikt gaan weg, dus voor je andere Macs verandert er niets.
     /// - Returns: de paden (relatief aan de Fonts-map) die weg zijn.
@@ -226,10 +302,12 @@ public final class SyncEngine {
     public func export(_ keys: [String], to folder: URL) throws -> ExportResult {
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let local = scanner.scan(config.fontsDirectory).fonts
+        // Ook uitgezette fonts kun je exporteren.
+        let disabled = loadState().disabled.isEmpty ? [:] : disabledScanner.scan(config.disabledDirectory).fonts
         var teamCache: [TeamSnapshot]?
         var result = ExportResult()
         for key in orderedUnique(keys) {
-            if let font = local[key] {
+            if let font = local[key] ?? disabled[key] {
                 let target = uniqueURL(in: folder, fileName: font.fileName)
                 try fm.copyItem(at: font.url, to: target)
                 result.files.append(target)
@@ -363,9 +441,16 @@ public final class SyncEngine {
         let scan = scanner.scan(config.fontsDirectory)
         var removed: [String] = []
         for (key, sha) in provided.sorted(by: { $0.key < $1.key }) where !state.excluded.contains(key) {
-            guard let font = scan.fonts[key], font.sha256 == sha else { continue }
             if state.records[key]?.present == true { continue } // ook persoonlijk
             if otherTeams.values.contains(where: { $0[key] != nil }) { continue } // ook via een ander team
+            if let paths = state.disabled[key] {
+                // Uitgezet: de kopie in de map met uitgezette fonts gaat weg.
+                for path in paths { try? moveToTrash(config.disabledDirectory.appendingPathComponent(path)) }
+                state.disabled[key] = nil
+                removed.append(key)
+                continue
+            }
+            guard let font = scan.fonts[key], font.sha256 == sha else { continue }
             try moveToTrash(font.url)
             for extra in scan.duplicates[key] ?? [] { try moveToTrash(extra.url) }
             removed.append(font.info.fullName)
@@ -561,6 +646,20 @@ public final class SyncEngine {
         var localPaths = state.localPaths
         let excluded = state.excluded
 
+        // Uitgezette fonts. Weg uit de map (zelf weggegooid): dan gewoon verwijderd. Weer in de Fonts-map gezet:
+        // dan staat het weer aan en is de uitgezette kopie overbodig.
+        var disabled = state.disabled
+        for (key, paths) in disabled {
+            let files = paths.map { config.disabledDirectory.appendingPathComponent($0) }.filter { fm.fileExists(atPath: $0.path) }
+            if files.isEmpty {
+                disabled[key] = nil
+            } else if local[key] != nil {
+                if !dryRun { for file in files { try? moveToTrash(file) } }
+                disabled[key] = nil
+            }
+        }
+        let disabledScan = disabled.isEmpty ? FontScanner.Result() : disabledScanner.scan(config.disabledDirectory)
+
         func addTrash(_ record: LibraryRecord, _ reason: TrashEntry.Reason) {
             trash.removeAll { $0.storedName == record.storedName }
             trash.append(TrashEntry(record: record, reason: reason, at: now, by: me))
@@ -636,7 +735,8 @@ public final class SyncEngine {
             // dan al je fonts op alle Macs verwijderen.
             throw SyncError.fontsFolderLooksEmpty
         }
-        for (key, record) in records where record.present && local[key] == nil && !excluded.contains(key) && !isFollower {
+        for (key, record) in records where record.present && local[key] == nil && !excluded.contains(key)
+            && disabled[key] == nil && !isFollower {
             // Bestand staat er nog maar is even niet leesbaar: niet als verwijderd zien.
             if let path = localPaths[key], scan.unreadablePaths.contains(path) { continue }
             var deleted = record
@@ -670,6 +770,23 @@ public final class SyncEngine {
             if let personal, personal.present { options.append((personal, .personal)) }
             for (i, team) in teams.enumerated() where team.available {
                 if let w = team.winners[key], w.present { options.append((w, .team(i))) }
+            }
+
+            // Uitgezet op deze Mac: niets installeren of bijwerken. Alleen als niemand het font meer wil,
+            // gaat de uitgezette kopie ook weg.
+            if let paths = disabled[key] {
+                let known = personal != nil || teams.contains { $0.available && $0.winners[key] != nil }
+                if options.isEmpty && known && !personalFrozen {
+                    report.removed.append(personal?.displayName ?? key)
+                    if !dryRun {
+                        for path in paths { try? moveToTrash(config.disabledDirectory.appendingPathComponent(path)) }
+                        if let own = records[key], own.present { addTrash(own, .deleted) }
+                        disabled[key] = nil
+                        if let personal { records[key] = personal }
+                        forgetTeamInstall(key)
+                    }
+                }
+                continue
             }
 
             if options.isEmpty {
@@ -828,7 +945,9 @@ public final class SyncEngine {
         let current = (dryRun || !report.changedThisMac) ? local : scanner.scan(config.fontsDirectory).fonts
         // Teamfonts die er niet meer (in die versie) staan, hoeven we niet meer te onthouden.
         for (id, keys) in teamKeys {
-            teamKeys[id] = keys.filter { key, sha in current[key]?.sha256 == sha || installedThisRound.contains(key) }
+            teamKeys[id] = keys.filter { key, sha in
+                current[key]?.sha256 == sha || installedThisRound.contains(key) || disabled[key] != nil
+            }
         }
 
         // Rapport voor de app.
@@ -852,7 +971,17 @@ public final class SyncEngine {
                         excluded: excluded.contains(font.key), teamIDs: teamIDs(font.key),
                         inPersonal: winners[font.key]?.present == true, localOnly: isLocalOnly(font.key),
                         client: teams.lazy.compactMap { $0.available && $0.winners[font.key]?.present == true ? $0.winners[font.key]?.client : nil }.first)
-        }.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        }
+        report.localFonts += disabled.keys.compactMap { key -> FontSummary? in
+            guard let font = disabledScan.fonts[key] else { return nil }
+            return FontSummary(key: key, displayName: font.info.fullName, family: font.info.familyName,
+                               versionString: font.info.versionString, fileName: font.fileName,
+                               excluded: excluded.contains(key), teamIDs: teamIDs(key),
+                               inPersonal: winners[key]?.present == true,
+                               client: teams.lazy.compactMap { $0.available && $0.winners[key]?.present == true ? $0.winners[key]?.client : nil }.first,
+                               disabled: true, path: font.url.path)
+        }
+        report.localFonts.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
         report.localOnly = report.localFonts.filter(\.localOnly).map(\.displayName)
 
         report.teams = teams.map { team in
@@ -879,6 +1008,7 @@ public final class SyncEngine {
         state.trash = trash
         state.localPaths = localPaths
         state.teamKeys = teamKeys
+        state.disabled = disabled
         state.collections = collections
         state.mode = mode
         state.completedFirstSync = true

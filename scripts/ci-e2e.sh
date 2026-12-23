@@ -183,6 +183,41 @@ mkdir -p "$RUNNER_TEMP/unzip" && unzip -oq "$EXPORT" -d "$RUNNER_TEMP/unzip"
 cmp "$RUNNER_TEMP/unzip/E2E Export/E2E-Export.ttf" "$FONTS/E2E-Export.ttf"
 echo "✓ inhoud is gelijk aan het origineel"
 
+echo "== Aan- en uitzetten"
+rm -rf "$SUPPORT"
+SRC2=$(find /System/Library/Fonts/Supplemental -name '*.ttf' -size -300k | sed -n 2p)
+echo "testfont: $SRC2"
+cp "$SRC2" "$FONTS/E2E-Toggle.ttf"
+swiftc -O -o "$RUNNER_TEMP/fontcheck" scripts/fontcheck.swift
+toggle_active() { "$RUNNER_TEMP/fontcheck" "Library/Fonts/E2E-Toggle" >/dev/null; }
+toggle_inactive() { ! toggle_active; }
+toggle_record_present() {
+  python3 - "$LIB/Devices/$(cat "$SUPPORT/device-id").json" <<'PY'
+import json, sys
+try:
+    m = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(1)
+records = [r for r in m["records"].values() if r["fileName"] == "E2E-Toggle.ttf"]
+trashed = [t for t in m.get("trash", []) if t.get("fileName") == "E2E-Toggle.ttf" or "E2E-Toggle" in t.get("storedName", "")]
+sys.exit(0 if records and all(r["present"] for r in records) and not trashed else 1)
+PY
+}
+wait_for "macOS ziet het testfont" toggle_active
+start_app e2e-toggle.log TYPESETTER_E2E_TOGGLE=1
+wait_for "uitgezet: weg uit de Fonts-map" test ! -e "$FONTS/E2E-Toggle.ttf"
+wait_for "uitgezet: bewaard bij Typesetter" test -f "$SUPPORT/Uitgezet/E2E-Toggle.ttf"
+wait_for "macOS ziet het font niet meer" toggle_inactive
+wait_for "bibliotheek: nog aanwezig, niet verwijderd" toggle_record_present
+wait_for "weer aan: terug in de Fonts-map" test -f "$FONTS/E2E-Toggle.ttf"
+wait_for "macOS ziet het font weer" toggle_active
+test ! -e "$SUPPORT/Uitgezet/E2E-Toggle.ttf" && echo "✓ niets achtergebleven bij Typesetter"
+cmp "$SRC2" "$FONTS/E2E-Toggle.ttf" && echo "✓ hetzelfde bestand"
+sleep 5
+wait_for "bibliotheek: nog steeds aanwezig" toggle_record_present
+stop_app
+grep -E "e2e-toggle|uitgezet|aangezet" "$HOME/Library/Logs/Typesetter.log" | tail -6 | tee -a "$LOGS/e2e-toggle.log"
+
 echo "== Bijwerken vanuit de app"
 UPD="$RUNNER_TEMP/update"
 rm -rf "$UPD"; mkdir -p "$UPD/installed" "$UPD/new"

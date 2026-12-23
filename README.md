@@ -25,6 +25,13 @@ fonts, teamfonts, systeemfonts van Apple, Adobe Fonts en de rest.
   tekst en grootte.
 - **Tekens**: alle tekens van een font, per groep (hoofdletters, kleine letters, cijfers, leestekens, symbolen,
   accenten). Klik op een teken voor de naam, de Unicode-code en een knop om het te kopiëren.
+- **Aan en uit**: fonts die Typesetter beheert (je eigen fonts en teamfonts) zet je met de schakelaar per font of
+  familie aan of uit, of in één keer voor een hele klant, team of collectie (knop met het aan/uit-teken naast de
+  titel). Een uitgezet font gaat uit je Fonts-map naar `~/Library/Application Support/Typesetter/Uitgezet`, dus het
+  verdwijnt uit je apps. Het blijft in je bibliotheek en op je andere Mac; dit geldt alleen voor deze Mac. In de
+  bibliotheek kun je het nog wel bekijken (onder **Uitgezet**) en exporteren. Komt er intussen een nieuwere versie
+  binnen, dan krijg je die zodra je het font weer aanzet; verwijder je het op een andere Mac, dan gaat de uitgezette
+  kopie ook weg.
 - **Problemen** (in de zijbalk): Typesetter zoekt dubbele fonts (ook tussen je eigen fonts, die van Apple,
   Adobe Fonts en /Library/Fonts), kapotte bestanden en verouderde Type 1-fonts, met uitleg per soort. Extra
   exemplaren in je eigen Fonts-map ruim je met één klik op: ze gaan naar de Prullenmand, het exemplaar met de

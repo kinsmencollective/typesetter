@@ -104,6 +104,11 @@ jobs:
           sleep 10
           screencapture -x library-problems.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=disabled TYPESETTER_LIBRARY_DEMO_DISABLED=1 TYPESETTER_LIBRARY_SELECT="Brand Sans" build/Typesetter.app/Contents/MacOS/Typesetter > demo-disabled-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-disabled.png
+          kill $PID || true
           cp "$HOME/Library/Logs/Typesetter.log" library-app.log || true
           TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-follower-app.log 2>&1 &
           PID=$!

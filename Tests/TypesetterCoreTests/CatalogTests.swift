@@ -168,3 +168,22 @@ final class FontIssueTests: XCTestCase {
         CatalogFont(postScriptName: "A", displayName: "A", family: "A", style: "Regular", path: "\(folder)/A.otf", source: .mine, kind: .sans)
     }
 }
+
+final class DisabledCatalogTests: XCTestCase {
+    func testDisabledScopeAndManagedKeys() {
+        let fonts = [
+            CatalogFont(postScriptName: "A-Regular", displayName: "A Regular", family: "A", style: "Regular", path: "/x/A.otf",
+                        source: .mine, kind: .sans, active: false, managedKey: "A-Regular"),
+            CatalogFont(postScriptName: "A-Bold", displayName: "A Bold", family: "A", style: "Bold", path: "/x/A-Bold.otf",
+                        source: .mine, kind: .sans, weight: 0.4, managedKey: "A-Bold"),
+            CatalogFont(postScriptName: "Helvetica", displayName: "Helvetica", family: "Helvetica", style: "Regular",
+                        path: "/System/Library/Fonts/Helvetica.ttc", source: .system, kind: .sans),
+        ]
+        XCTAssertEqual(CatalogFilter(scope: .disabled).apply(fonts).map(\.name), ["A"])
+        XCTAssertEqual(CatalogFilter(scope: .disabled).apply(fonts).first?.fonts.count, 1)
+        let family = CatalogFamily.group(fonts)[0]
+        XCTAssertEqual(family.managedKeys, ["A-Regular", "A-Bold"])
+        XCTAssertTrue(family.isActive)
+        XCTAssertTrue(CatalogFamily.group(fonts)[1].managedKeys.isEmpty, "systeemfonts beheert Typesetter niet")
+    }
+}
