@@ -113,30 +113,19 @@ struct TeamDetail: View {
                         .lineLimit(2)
                 }
                 Spacer()
-                Menu {
+                KIconMenu(systemImage: "ellipsis", help: L10n.t("Meer", "More"), bordered: true,
+                          startOpen: ProcessInfo.processInfo.environment["TYPESETTER_DEMO_MENU"] == "1") {
                     if team.available && team.canWrite {
-                        Button(L10n.t("Nieuwe klant…", "New client…")) { coordinator.newClient(in: team) }
-                        Divider()
+                        KMenuButton(L10n.t("Nieuwe klant…", "New client…")) { coordinator.newClient(in: team) }
+                        KMenuDivider()
                     }
-                    Button(L10n.t("Toon map in Finder", "Show folder in Finder")) { coordinator.revealTeam(team) }
+                    KMenuButton(L10n.t("Toon map in Finder", "Show folder in Finder")) { coordinator.revealTeam(team) }
                         .disabled(!team.available)
-                    Button(L10n.t("Kies map opnieuw…", "Choose folder again…")) { coordinator.relocateTeam(team) }
-                    Button(L10n.t("Nog een team toevoegen…", "Add another team…")) { coordinator.chooseTeamFolder() }
-                    Divider()
-                    Button(L10n.t("Verlaat team…", "Leave team…"), role: .destructive) { coordinator.leaveTeam(team) }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(KColor.ink)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(KColor.card))
-                        .overlay(Circle().strokeBorder(KColor.line, lineWidth: 1))
-                        .contentShape(Circle())
+                    KMenuButton(L10n.t("Kies map opnieuw…", "Choose folder again…")) { coordinator.relocateTeam(team) }
+                    KMenuButton(L10n.t("Nog een team toevoegen…", "Add another team…")) { coordinator.chooseTeamFolder() }
+                    KMenuDivider()
+                    KMenuButton(L10n.t("Verlaat team…", "Leave team…"), role: .destructive) { coordinator.leaveTeam(team) }
                 }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .fixedSize()
             }
 
             if !team.available {
@@ -306,15 +295,15 @@ struct ClientRow: View {
             }
             if team.canWrite, team.available, let name = group.name {
                 KIconMenu(systemImage: "ellipsis", help: L10n.t("Klant", "Client")) {
-                    Button(L10n.t("Hernoem klant…", "Rename client…")) { coordinator.renameClient(name, keys: keys, in: team) }
+                    KMenuButton(L10n.t("Hernoem klant…", "Rename client…")) { coordinator.renameClient(name, keys: keys, in: team) }
                     if keys.isEmpty {
-                        Button(L10n.t("Verwijder lege klant", "Delete empty client")) { coordinator.forgetEmptyClient(name, in: team) }
+                        KMenuButton(L10n.t("Verwijder lege klant", "Delete empty client")) { coordinator.forgetEmptyClient(name, in: team) }
                     } else {
-                        Button(L10n.t("Fonts uit de klantmap halen", "Take fonts out of the client folder")) {
+                        KMenuButton(L10n.t("Fonts uit de klantmap halen", "Take fonts out of the client folder")) {
                             coordinator.setClient(nil, keys: keys, in: team)
                         }
-                        Divider()
-                        Button(L10n.t("Haal \(name) uit het team…", "Remove \(name) from the team…"), role: .destructive) {
+                        KMenuDivider()
+                        KMenuButton(L10n.t("Haal \(name) uit het team…", "Remove \(name) from the team…"), role: .destructive) {
                             coordinator.remove(keys, from: team, displayName: name)
                         }
                     }
@@ -367,15 +356,16 @@ struct ClientMenuItems: View {
     var body: some View {
         let clients = coordinator.clientNames(in: team).filter { $0 != current }
         if !clients.isEmpty {
-            Section(L10n.t("Zet bij klant", "Move to client")) {
+            KMenuSection(L10n.t("Zet bij klant", "Move to client")) {
                 ForEach(clients, id: \.self) { client in
-                    Button(client) { coordinator.setClient(client, keys: keys, in: team) }
+                    KMenuButton(client) { coordinator.setClient(client, keys: keys, in: team) }
                 }
             }
+            KMenuDivider()
         }
-        Button(L10n.t("Nieuwe klant…", "New client…")) { coordinator.newClient(in: team, keys: keys) }
+        KMenuButton(L10n.t("Nieuwe klant…", "New client…")) { coordinator.newClient(in: team, keys: keys) }
         if current != nil {
-            Button(L10n.t("Uit de klantmap halen", "Take out of the client folder")) { coordinator.setClient(nil, keys: keys, in: team) }
+            KMenuButton(L10n.t("Uit de klantmap halen", "Take out of the client folder")) { coordinator.setClient(nil, keys: keys, in: team) }
         }
     }
 }

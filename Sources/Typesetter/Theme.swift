@@ -465,30 +465,181 @@ struct KSubheading: View {
     }
 }
 
-/// Stille knop met alleen een pictogram (32 px) die een menu opent, voor in lijstregels.
+// MARK: - Menu's
+
+/// Binnen een Kinsmen-menu (popover): sluit het menu. `nil` in een gewoon (rechtsklik-)menu.
+private struct KMenuDismissKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var kMenuDismiss: (() -> Void)? {
+        get { self[KMenuDismissKey.self] }
+        set { self[KMenuDismissKey.self] = newValue }
+    }
+}
+
+/// Voert een menukeuze pas uit als het menu echt dicht is. Een venster (map kiezen, vraag) dat opent
+/// terwijl een menu nog openstaat, krijgt anders geen klikken.
+@MainActor
+func afterMenuCloses(_ action: @escaping @MainActor () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+        RunLoop.main.perform(inModes: [.default]) {
+            MainActor.assumeIsolated { action() }
+        }
+    }
+}
+
+/// Een keuze in een menu. In een Kinsmen-menu een eigen regel; in een rechtsklik-menu een gewone knop.
+struct KMenuButton: View {
+    let title: String
+    var role: ButtonRole?
+    let action: () -> Void
+    @Environment(\.kMenuDismiss) private var dismiss
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    init(_ title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.role = role
+        self.action = action
+    }
+
+    var body: some View {
+        if let dismiss {
+            Button {
+                dismiss()
+                afterMenuCloses(action)
+            } label: {
+                Text(title)
+                    .font(KText.small.font)
+                    .foregroundStyle(role == .destructive ? KColor.dangerInk : KColor.ink)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(hovering && isEnabled ? KColor.hover : .clear))
+                    .contentShape(Rectangle())
+                    .opacity(isEnabled ? 1 : 0.4)
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+        } else {
+            Button(title, role: role) { afterMenuCloses(action) }
+        }
+    }
+}
+
+/// Kopje boven een groep keuzes.
+struct KMenuSection<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+    @Environment(\.kMenuDismiss) private var dismiss
+
+    init(_ title: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.content = content
+    }
+
+    var body: some View {
+        if dismiss != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .kText(.caption, KColor.inkMuted)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 6)
+                    .padding(.bottom, 2)
+                content()
+            }
+        } else {
+            Section(title) { content() }
+        }
+    }
+}
+
+struct KMenuDivider: View {
+    @Environment(\.kMenuDismiss) private var dismiss
+
+    var body: some View {
+        if dismiss != nil {
+            Rectangle().fill(KColor.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
+        } else {
+            Divider()
+        }
+    }
+}
+
+/// Uitleg in een menu, niet aan te klikken.
+struct KMenuNote: View {
+    let text: String
+    @Environment(\.kMenuDismiss) private var dismiss
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        if dismiss != nil {
+            Text(text)
+                .kText(.caption, KColor.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+        } else {
+            Text(text)
+        }
+    }
+}
+
+/// Knop met alleen een pictogram (32 px) die een Kinsmen-menu opent. `bordered`: met witte cirkel en rand.
 struct KIconMenu<Content: View>: View {
     let systemImage: String
     let help: String
+    var bordered = false
     @ViewBuilder let content: () -> Content
     @State private var hovering = false
+    @State private var open = false
     @Environment(\.isEnabled) private var isEnabled
 
+    /// Alleen voor schermafbeeldingen in de automatische test: het menu opent vanzelf.
+    var startOpen = false
+
+    init(systemImage: String, help: String, bordered: Bool = false, startOpen: Bool = false,
+         @ViewBuilder content: @escaping () -> Content) {
+        self.systemImage = systemImage
+        self.help = help
+        self.bordered = bordered
+        self.startOpen = startOpen
+        self.content = content
+    }
+
     var body: some View {
-        Menu(content: content) {
+        Button { open.toggle() } label: {
             Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: 13, weight: bordered ? .semibold : .medium))
                 .foregroundStyle(KColor.ink)
+                // Het deel-pictogram zit optisch te laag (de pijl steekt boven het bakje uit): iets omhoog.
+                .offset(y: systemImage.hasPrefix("square.and.arrow.up") ? -1.5 : 0)
                 .frame(width: 32, height: 32)
-                .background(Circle().fill(hovering ? KColor.hover : .clear))
+                .background(Circle().fill(bordered ? (hovering ? KColor.surfaceHover : KColor.card)
+                                                   : (hovering || open ? KColor.hover : .clear)))
+                .overlay(Circle().strokeBorder(bordered ? KColor.line : .clear, lineWidth: 1))
                 .contentShape(Circle())
                 .opacity(isEnabled ? 1 : 0.5)
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .fixedSize()
         .onHover { hovering = $0 && isEnabled }
         .help(help)
+        .onAppear {
+            if startOpen { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { open = true } }
+        }
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 0) { content() }
+                .padding(6)
+                .frame(minWidth: 210, maxWidth: 300, alignment: .leading)
+                .environment(\.kMenuDismiss, { open = false })
+                .presentationBackground(KColor.card)
+        }
     }
 }
 

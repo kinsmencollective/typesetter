@@ -276,7 +276,7 @@ struct FamilyRow: View {
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
         .contextMenu {
             ExportMenuItems(keys: group.fonts.map(\.key), name: group.name)
-            Divider()
+            KMenuDivider()
             TeamMenuItems(keys: group.fonts.map(\.key),
                           inTeams: group.fonts.dropFirst().reduce(Set(group.fonts.first?.teamIDs ?? [])) { $0.intersection($1.teamIDs) },
                           displayName: group.name)
@@ -329,7 +329,7 @@ struct FontRow: View {
         .opacity(font.excluded ? 0.6 : 1)
         .contextMenu {
             ExportMenuItems(keys: [font.key], name: font.displayName)
-            Divider()
+            KMenuDivider()
             TeamMenuItems(keys: [font.key], inTeams: Set(font.teamIDs), displayName: font.displayName)
         }
     }
@@ -352,8 +352,8 @@ struct ExportMenuItems: View {
     let name: String
 
     var body: some View {
-        Button(L10n.t("Exporteer…", "Export…")) { coordinator.export(keys, name: name, asZip: false) }
-        Button(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.export(keys, name: name, asZip: true) }
+        KMenuButton(L10n.t("Exporteer…", "Export…")) { coordinator.export(keys, name: name, asZip: false) }
+        KMenuButton(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.export(keys, name: name, asZip: true) }
     }
 }
 
@@ -403,8 +403,8 @@ struct CollectionsCard: View {
                     }
                     Spacer(minLength: 8)
                     KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Collectie exporteren", "Export collection")) {
-                        Button(L10n.t("Exporteer…", "Export…")) { coordinator.exportCollection(collection.name, asZip: false) }
-                        Button(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.exportCollection(collection.name, asZip: true) }
+                        KMenuButton(L10n.t("Exporteer…", "Export…")) { coordinator.exportCollection(collection.name, asZip: false) }
+                        KMenuButton(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.exportCollection(collection.name, asZip: true) }
                     }
                     .disabled(collection.keys.isEmpty)
                 }
@@ -427,26 +427,21 @@ struct TeamMenuItems: View {
     var body: some View {
         let teams = coordinator.teams.filter { $0.available && $0.canWrite }
         if teams.isEmpty {
-            Text(L10n.t("Geen team om mee te delen", "No team to share with"))
+            KMenuNote(L10n.t("Geen team om mee te delen", "No team to share with"))
         }
-        ForEach(teams) { team in
+        ForEach(Array(teams.enumerated()), id: \.element.id) { index, team in
+            if index > 0 { KMenuDivider() }
             if inTeams.contains(team.teamID) {
-                Button(L10n.t("Haal uit \(team.name)…", "Remove from \(team.name)…")) {
+                KMenuButton(L10n.t("Haal uit \(team.name)…", "Remove from \(team.name)…"), role: .destructive) {
                     coordinator.remove(keys, from: team, displayName: displayName)
                 }
             } else {
-                Menu(L10n.t("Deel met \(team.name)", "Share with \(team.name)")) {
-                    Button(L10n.t("Zonder klant", "No client")) { coordinator.share(keys, with: team) }
-                    let clients = coordinator.clientNames(in: team)
-                    if !clients.isEmpty {
-                        Section(L10n.t("Bij klant", "Under client")) {
-                            ForEach(clients, id: \.self) { client in
-                                Button(client) { coordinator.share(keys, with: team, client: client) }
-                            }
-                        }
+                KMenuSection(L10n.t("Deel met \(team.name)", "Share with \(team.name)")) {
+                    KMenuButton(L10n.t("Zonder klant", "No client")) { coordinator.share(keys, with: team) }
+                    ForEach(coordinator.clientNames(in: team), id: \.self) { client in
+                        KMenuButton(L10n.t("Bij \(client)", "Under \(client)")) { coordinator.share(keys, with: team, client: client) }
                     }
-                    Divider()
-                    Button(L10n.t("Nieuwe klant…", "New client…")) { coordinator.shareWithNewClient(keys, with: team) }
+                    KMenuButton(L10n.t("Nieuwe klant…", "New client…")) { coordinator.shareWithNewClient(keys, with: team) }
                 }
             }
         }
