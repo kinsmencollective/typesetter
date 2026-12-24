@@ -139,7 +139,8 @@ struct SettingsPage: View {
         PageCard(title: L10n.t("Instellingen", "Settings"), maxWidth: .infinity) {
             GeometryReader { geometry in
                 ScrollView {
-                    SettingsTab(twoColumns: geometry.size.width >= 860)
+                    SettingsTab(twoColumns: geometry.size.width >= 860
+                                || ProcessInfo.processInfo.environment["TYPESETTER_DEMO_TWO_COLUMNS"] == "1")
                         .padding(.bottom, 8)
                 }
                 .scrollIndicators(.automatic)

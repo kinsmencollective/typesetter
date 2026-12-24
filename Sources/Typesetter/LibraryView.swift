@@ -426,6 +426,7 @@ struct LibraryView: View {
             mode = .glyphs
         case "problems": filter.scope = .problems
         case "disabled": filter.scope = .disabled
+        case "mine": filter.scope = .source(.mine)
         default: break
         }
         switch env["TYPESETTER_LIBRARY_PAGE"] {
@@ -1074,6 +1075,7 @@ struct FontDetailPanel: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -1094,7 +1096,7 @@ struct FontDetailPanel: View {
                     section(L10n.t("Op deze Mac", "On this Mac")) { activeCard(key) }
                 }
 
-                section(L10n.t("Doen", "Actions")) { actions }
+                section(L10n.t("Doen", "Actions")) { actions }.id("actions")
 
                 if let d = details {
                     section(L10n.t("Over dit font", "About this font")) { infoRows(d) }
@@ -1105,6 +1107,13 @@ struct FontDetailPanel: View {
                 }
             }
             .padding(24)
+        }
+        .onAppear {
+            // Alleen voor schermafbeeldingen in de automatische test.
+            if ProcessInfo.processInfo.environment["TYPESETTER_DEMO_PANEL_SCROLL"] == "1" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { proxy.scrollTo("actions", anchor: .top) }
+            }
+        }
         }
         .task {
             let font = self.font
