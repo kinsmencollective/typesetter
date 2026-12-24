@@ -5,7 +5,10 @@ import SwiftUI
 
 // Het Kinsmen-designsysteem (kinsmencollective/kinsmen-ui, thema "Signal") vertaald naar SwiftUI.
 // Kleuren, lettertypes, tekstschaal, knoppen en schakelaars volgen src/styles/theme.css,
-// docs/knoppen.md en docs/tekst.md uit dat pakket. Gebruik in de schermen alleen wat hier staat.
+// docs/knoppen.md en docs/tekst.md uit dat pakket; het hoofdscherm volgt app-frame.tsx.
+// Gebruik in de schermen alleen wat hier staat. De vaste regels staan in docs/DESIGN.md, onder meer:
+//   - Nooit een menu of keuzelijst van macOS: altijd KIconMenu, KActionRow of .kContextMenu (rechtsklik).
+//   - Wat onder rechtsklik zit, zit ook achter een zichtbare knop (meestal ••• via KIconMenu).
 
 // MARK: - Kleuren (laag 1: tokens)
 
@@ -590,6 +593,92 @@ struct KMenuNote: View {
     }
 }
 
+/// De inhoud van elk Kinsmen-menu: witte kaart, keuzes als regels. Gedeeld door alle menu's.
+struct KMenuPanel<Content: View>: View {
+    let close: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(6)
+            .frame(minWidth: 210, maxWidth: 300, alignment: .leading)
+            .environment(\.kMenuDismiss, close)
+            .presentationBackground(KColor.card)
+    }
+}
+
+/// Rechtsklik (of ctrl-klik) opent een Kinsmen-menu op de plek van de muis, in plaats van het menu van macOS.
+/// Regel: dezelfde keuzes staan ook achter een zichtbare knop, want rechtsklikken ontdek je niet vanzelf.
+struct KContextMenu<Menu: View>: ViewModifier {
+    @ViewBuilder let menu: () -> Menu
+    @State private var open = false
+    @State private var anchor = UnitPoint.center
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                GeometryReader { geometry in
+                    RightClickCatcher { point in
+                        let size = geometry.size
+                        anchor = UnitPoint(x: size.width > 0 ? point.x / size.width : 0.5,
+                                           y: size.height > 0 ? point.y / size.height : 0.5)
+                        open = true
+                    }
+                }
+            }
+            .popover(isPresented: $open, attachmentAnchor: .point(anchor), arrowEdge: .bottom) {
+                KMenuPanel(close: { open = false }, content: menu)
+            }
+    }
+}
+
+extension View {
+    /// Rechtsklikmenu in Kinsmen-stijl. Gebruik `KMenuButton`, `KMenuSection`, `KMenuDivider` en `KMenuNote` erin.
+    func kContextMenu<Menu: View>(@ViewBuilder _ menu: @escaping () -> Menu) -> some View {
+        modifier(KContextMenu(menu: menu))
+    }
+}
+
+/// Vangt alleen rechtsklikken (en ctrl-klikken); gewone klikken en hover gaan er dwars doorheen.
+private struct RightClickCatcher: NSViewRepresentable {
+    let onRightClick: (CGPoint) -> Void
+
+    func makeNSView(context: Context) -> CatcherView {
+        let view = CatcherView()
+        view.onRightClick = onRightClick
+        return view
+    }
+
+    func updateNSView(_ view: CatcherView, context: Context) {
+        view.onRightClick = onRightClick
+    }
+
+    final class CatcherView: NSView {
+        var onRightClick: ((CGPoint) -> Void)?
+        override var isFlipped: Bool { true }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let event = NSApp.currentEvent else { return nil }
+            let isRight = event.type == .rightMouseDown
+                || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+            return isRight ? super.hitTest(point) : nil
+        }
+
+        override func rightMouseDown(with event: NSEvent) { report(event) }
+
+        override func mouseDown(with event: NSEvent) {
+            if event.modifierFlags.contains(.control) { report(event) } else { super.mouseDown(with: event) }
+        }
+
+        // Geen menu van macOS.
+        override func menu(for event: NSEvent) -> NSMenu? { nil }
+
+        private func report(_ event: NSEvent) {
+            onRightClick?(convert(event.locationInWindow, from: nil))
+        }
+    }
+}
+
 /// Knop met alleen een pictogram (32 px) die een Kinsmen-menu opent. `bordered`: met witte cirkel en rand.
 struct KIconMenu<Content: View>: View {
     let systemImage: String
@@ -634,11 +723,7 @@ struct KIconMenu<Content: View>: View {
             if startOpen { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { open = true } }
         }
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 0) { content() }
-                .padding(6)
-                .frame(minWidth: 210, maxWidth: 300, alignment: .leading)
-                .environment(\.kMenuDismiss, { open = false })
-                .presentationBackground(KColor.card)
+            KMenuPanel(close: { open = false }, content: content)
         }
     }
 }
@@ -687,11 +772,7 @@ struct KActionRow<Content: View>: View {
             if startOpen { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { open = true } }
         }
         .popover(isPresented: $open, arrowEdge: .trailing) {
-            VStack(alignment: .leading, spacing: 0) { menu() }
-                .padding(6)
-                .frame(minWidth: 220, maxWidth: 300, alignment: .leading)
-                .environment(\.kMenuDismiss, { open = false })
-                .presentationBackground(KColor.card)
+            KMenuPanel(close: { open = false }, content: menu)
         }
     }
 }

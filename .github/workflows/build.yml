@@ -58,6 +58,29 @@ jobs:
           set -o pipefail
           scripts/ci-e2e.sh "$PWD" 2>&1 | tee e2e.log
 
+      - name: Openen zoals vanuit de Finder
+        if: always()
+        continue-on-error: true
+        run: |
+          # Start de app met open (zoals een dubbelklik), met de Finder vooraan: het grote venster moet vooraan staan.
+          swiftc -O -o "$RUNNER_TEMP/windowcheck" scripts/windowcheck.swift
+          check() {
+            for _ in $(seq 1 15); do "$RUNNER_TEMP/windowcheck" >> open-check.log && { echo "✓ $1" | tee -a open-check.log; return 0; }; sleep 1; done
+            echo "✗ $1" | tee -a open-check.log; return 1
+          }
+          open "$HOME"; sleep 2
+          open "$PWD/build/Typesetter.app"
+          OK=0
+          check "eerste keer openen: venster vooraan" || OK=1
+          screencapture -x open-first.png
+          pkill -x Typesetter || true; sleep 3
+          open "$HOME"; sleep 2
+          open "$PWD/build/Typesetter.app"
+          check "na stoppen opnieuw openen: venster vooraan" || OK=1
+          screencapture -x open-again.png
+          pkill -x Typesetter || true
+          exit $OK
+
       - name: Screenshot
         if: always()
         continue-on-error: true

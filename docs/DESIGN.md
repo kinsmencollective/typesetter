@@ -1,0 +1,27 @@
+# Ontwerpregels voor Typesetter
+
+Typesetter volgt het Kinsmen-designsysteem (`kinsmencollective/kinsmen-ui`, thema "Signal"). De vertaling naar
+SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, letters, knoppen, menu's) en
+`Sources/Typesetter/AppFrame.swift` (het hoofdscherm). Gebruik in de schermen alleen wat daar staat.
+
+## Vaste regels
+
+1. **Nooit een menu van macOS.** Geen `.contextMenu`, `Menu`, `Picker` met menustijl of `NSMenu`. Gebruik:
+   - `KIconMenu` voor een knop met een menu (bijvoorbeeld •••);
+   - `KActionRow` voor een lijstregel die een menu opent;
+   - `.kContextMenu { … }` voor rechtsklikken (en ctrl-klikken).
+   In alle drie gebruik je `KMenuButton`, `KMenuSection`, `KMenuDivider` en `KMenuNote`. Zo ziet elk menu er
+   hetzelfde uit: een witte kaart met regels, in de letters en kleuren van Kinsmen.
+2. **Niets alleen onder rechtsklik.** Wat je met rechtsklikken kunt, kun je ook met een zichtbare knop op dezelfde
+   plek, meestal ••• (`KIconMenu(systemImage: "ellipsis")`). Zet de keuzes in één view en gebruik die op beide
+   plekken (zie `FamilyActionItems`).
+3. **Het hoofdscherm is `AppFrameView`**, zoals `app-frame.tsx`: een rand (`KChrome.backdrop`) om een donker frame
+   (hoeken 36), daarin de zijbalk, en de pagina op een paneel (hoeken 28). Het frame is in licht en donker gelijk.
+4. **De zijbalk** bestaat uit inklapbare groepen (`NavSection`, onthouden per groep) met `SidebarItem`-regels:
+   gekozen is een lichter vlak, vette tekst en een stip in de accentkleur. Onderaan staan Instellingen,
+   Prullenbak en licht/donker (`FrameThemeSwitch`).
+5. **Een pagina** begint met een titel in Space Grotesk 28 (zoals `PageHeader`). Boven elke pagina staat de
+   `PageBar` met zoeken en de sync-status.
+6. **Accentkleur** (`KColor.signal`) alleen voor de hoofdactie op een scherm en voor de stip van de gekozen regel.
+7. **Geen eigen kleuren of maten** in de schermen: voeg ze eerst toe aan `Theme.swift` of `AppFrame.swift`, met de
+   naam uit `theme.css`.

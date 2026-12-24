@@ -18,8 +18,9 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 Het venster van Typesetter toont **alle** fonts die op deze Mac actief zijn: je eigen fonts, teamfonts, systeemfonts
 van Apple, Adobe Fonts en de rest. Bovenin zie je of alles gesynct is; de knop met de pijlen synct meteen.
 In de zijbalk staan ook je **teams** (klanten beheren, fonts delen, team verlaten), **Instellingen** en de
-**Prullenbak**. Rechtsklik op een familie om te exporteren, te delen met een team of *niet syncen* aan te zetten;
-dat kan ook in het paneel rechts als je een font aanklikt.
+**Prullenbak**. Met ••• bij een familie (of rechtsklik) exporteer je, deel je met een team of zet je *niet syncen*
+aan; dat kan ook in het paneel rechts als je een font aanklikt. De groepen in de zijbalk klap je in en uit met hun
+kopje; Typesetter onthoudt dat.
 
 - Links kies je de bron (Alle, Mijn fonts, Team, Systeem, Adobe Fonts, Overig), een klant of een collectie.
 - Bovenin zoek je op naam, familie of klant, filter je op soort (schreefloos, schreef, monospace, script, display,
@@ -42,8 +43,9 @@ dat kan ook in het paneel rechts als je een font aanklikt.
   Adobe Fonts en /Library/Fonts), kapotte bestanden en verouderde Type 1-fonts, met uitleg per soort. Extra
   exemplaren in je eigen Fonts-map ruim je met één klik op: ze gaan naar de Prullenmand, het exemplaar met de
   hoogste versie blijft staan, en je andere Mac merkt er niets van.
-- Het venster heeft dezelfde opbouw als KC Plugin Manager: een rand met kop en voet, en een kaart. Met de knop
-  rechtsboven wissel je tussen licht en donker; rechtsklik op die knop voor *Zoals macOS*.
+- Het venster volgt het hoofdscherm van het Kinsmen-designsysteem: een rand om een donker frame met de zijbalk, en
+  de pagina op een afgerond paneel. Onderaan de zijbalk kies je licht, donker of zoals macOS. De ontwerpregels staan
+  in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Wat er gesynct wordt
 
@@ -196,7 +198,7 @@ Het icoon verschijnt rechtsboven in de menubalk. Doe dit op elke Mac.
 
 1. macOS vraagt of Typesetter bij je bestanden in iCloud Drive mag. Klik op **Sta toe**.
 2. Je krijgt een melding-verzoek. Sta het toe als je meldingen wilt.
-3. Het venster *Eerste sync* laat zien wat er gaat gebeuren. Wil je bepaalde fonts niet syncen, bijvoorbeeld trialversies? Zet ze dan eerst op *niet syncen* in het venster van Typesetter (rechtsklik op de familie). Klik daarna op **Start sync**.
+3. Het venster *Eerste sync* laat zien wat er gaat gebeuren. Wil je bepaalde fonts niet syncen, bijvoorbeeld trialversies? Kies dan eerst **Later** en zet ze op *niet syncen* in het venster van Typesetter (••• bij de familie). Klik daarna op **Start sync**.
 
 Typesetter zet zichzelf aan bij het inloggen. Dat kun je uitzetten onder **Instellingen**.
 

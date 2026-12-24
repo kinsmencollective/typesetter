@@ -304,7 +304,7 @@ struct ClientRow: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(dropTargeted ? KColor.hover : .clear))
         .opacity(!keys.isEmpty && group.fonts.allSatisfy(\.excluded) ? 0.6 : 1)
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
-        .contextMenu {
+        .kContextMenu {
             if !keys.isEmpty { ExportMenuItems(keys: keys, name: title) }
         }
         .dropDestination(for: URL.self) { urls, _ in
@@ -377,7 +377,7 @@ struct TeamFamilyRow: View {
         .padding(.leading, indent)
         .kRow()
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
-        .contextMenu { ExportMenuItems(keys: group.fonts.map(\.key), name: group.name) }
+        .kContextMenu { ExportMenuItems(keys: group.fonts.map(\.key), name: group.name) }
     }
 }
 
@@ -404,7 +404,7 @@ struct TeamFontRow: View {
         .padding(.leading, indent + (inFamily ? 40 : 26))
         .kRow()
         .opacity(font.excluded ? 0.6 : 1)
-        .contextMenu { ExportMenuItems(keys: [font.key], name: font.displayName) }
+        .kContextMenu { ExportMenuItems(keys: [font.key], name: font.displayName) }
     }
 
     private var details: String {

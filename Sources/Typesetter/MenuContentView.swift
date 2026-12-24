@@ -524,6 +524,10 @@ struct SettingsTab: View {
                     infoRow(L10n.t("Macs", "Macs"), names.joined(separator: ", "))
                 }
                 divider
+                buttonRow(L10n.t("Je Fonts-map", "Your Fonts folder")) {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Fonts"))
+                }
+                divider
                 buttonRow(L10n.t("Bibliotheek", "Library")) { coordinator.revealLibrary() }
                 divider
                 buttonRow(L10n.t("Logboek", "Log")) { coordinator.revealLog() }
