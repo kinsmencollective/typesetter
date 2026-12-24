@@ -46,6 +46,10 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
             if w.frame.origin == .zero { w.center() }
             window = w
             catalog.reload()
+            // Alleen voor de automatische test: het venster na een paar seconden sluiten, zoals met het rode knopje.
+            if let text = ProcessInfo.processInfo.environment["TYPESETTER_TEST_CLOSE_AFTER"], let seconds = Double(text) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak w] in w?.performClose(nil) }
+            }
         }
         catalog.update(localFonts: coordinator.localFonts)
         catalog.update(report: coordinator.report)

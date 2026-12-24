@@ -78,6 +78,16 @@ jobs:
           open "$PWD/build/Typesetter.app"
           check "na stoppen opnieuw openen: venster vooraan" || OK=1
           screencapture -x open-again.png
+          pkill -x Typesetter || true; sleep 3
+          # Venster dicht (rode knopje), Typesetter blijft in de menubalk; dan nog eens openen.
+          open --env TYPESETTER_TEST_CLOSE_AFTER=5 "$PWD/build/Typesetter.app"
+          sleep 9
+          "$RUNNER_TEMP/windowcheck" | tee -a open-check.log || echo "(venster is dicht, zoals bedoeld)" | tee -a open-check.log
+          pgrep -x Typesetter >/dev/null && echo "✓ draait nog in de menubalk" | tee -a open-check.log || { echo "✗ gestopt na sluiten venster" | tee -a open-check.log; OK=1; }
+          open "$HOME"; sleep 2
+          open "$PWD/build/Typesetter.app"
+          check "venster gesloten, app weer geopend: venster vooraan" || OK=1
+          screencapture -x open-reopen.png
           pkill -x Typesetter || true
           exit $OK
 
