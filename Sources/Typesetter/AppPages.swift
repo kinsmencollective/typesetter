@@ -135,34 +135,15 @@ struct PageCard<Content: View>: View {
 
 /// Instellingen in het grote venster.
 struct SettingsPage: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
-
     var body: some View {
-        PageCard(title: L10n.t("Instellingen", "Settings"), maxWidth: 640) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    KSubheading(L10n.t("Weergave", "Appearance"))
-                    KCard {
-                        HStack(spacing: 12) {
-                            Text(L10n.t("Licht of donker", "Light or dark")).kText(.body)
-                            Spacer(minLength: 8)
-                            KSegmented(selection: Binding(get: { appearance }, set: { value in
-                                appearance = value
-                                AppAppearance.apply(AppAppearance(rawValue: value))
-                            }), options: [
-                                (AppAppearance.system.rawValue, L10n.t("Zoals macOS", "Same as macOS")),
-                                (AppAppearance.light.rawValue, L10n.t("Licht", "Light")),
-                                (AppAppearance.dark.rawValue, L10n.t("Donker", "Dark")),
-                            ], height: 32)
-                            .frame(width: 380)
-                        }
-                    }
-                    SettingsTab()
+        PageCard(title: L10n.t("Instellingen", "Settings"), maxWidth: .infinity) {
+            GeometryReader { geometry in
+                ScrollView {
+                    SettingsTab(twoColumns: geometry.size.width >= 860)
+                        .padding(.bottom, 8)
                 }
-                .padding(.bottom, 8)
+                .scrollIndicators(.automatic)
             }
-            .scrollIndicators(.automatic)
         }
     }
 }

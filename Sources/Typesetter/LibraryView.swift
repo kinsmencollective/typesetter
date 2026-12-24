@@ -613,24 +613,52 @@ struct ActiveSwitch: View {
 
 // MARK: - Regels in de lijst
 
-/// Wat je met een familie kunt: achter ••• en onder rechtsklik (altijd allebei).
-struct FamilyActionItems: View {
+/// Een familie exporteren: losse bestanden of een zip.
+struct FamilyExportItems: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let family: CatalogFamily
+
+    var body: some View {
+        KMenuSection(L10n.t("Exporteren", "Export")) {
+            KMenuButton(L10n.t("Als bestanden…", "As files…")) { coordinator.export(family.managedKeys, name: family.name, asZip: false) }
+            KMenuButton(L10n.t("Als zip…", "As zip…")) { coordinator.export(family.managedKeys, name: family.name, asZip: true) }
+        }
+    }
+}
+
+/// Een familie delen met een team (eerst het team kiezen, dan de klant).
+struct FamilyShareItems: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let family: CatalogFamily
 
     var body: some View {
         let keys = family.managedKeys
         let summaries = coordinator.localFonts.filter { keys.contains($0.key) }
+        TeamMenuItems(keys: keys,
+                      inTeams: Set(summaries.first?.teamIDs ?? []).filter { id in summaries.allSatisfy { $0.teamIDs.contains(id) } },
+                      displayName: family.name)
+    }
+}
+
+/// Wat je met een familie kunt: achter ••• en onder rechtsklik (altijd allebei).
+struct FamilyActionItems: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    let family: CatalogFamily
+    /// Ook exporteren en delen (bij rechtsklik). Achter ••• niet: die hebben in de regel een eigen knop.
+    var all = true
+
+    var body: some View {
+        let keys = family.managedKeys
         if !keys.isEmpty {
-            KMenuButton(L10n.t("Exporteer…", "Export…")) { coordinator.export(keys, name: family.name, asZip: false) }
-            KMenuButton(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.export(keys, name: family.name, asZip: true) }
-            if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+            if all {
+                FamilyExportItems(family: family)
+                if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                    KMenuDivider()
+                    FamilyShareItems(family: family)
+                }
                 KMenuDivider()
-                TeamMenuItems(keys: keys,
-                              inTeams: Set(summaries.first?.teamIDs ?? []).filter { id in summaries.allSatisfy { $0.teamIDs.contains(id) } },
-                              displayName: family.name)
             }
-            KMenuDivider()
+            let summaries = coordinator.localFonts.filter { keys.contains($0.key) }
             let excluded = !summaries.isEmpty && summaries.allSatisfy(\.excluded)
             KMenuButton(excluded ? L10n.t("Wel syncen", "Sync again") : L10n.t("Niet syncen", "Don't sync")) {
                 coordinator.setExcluded(keys, !excluded)
@@ -688,8 +716,19 @@ struct LibraryFamilyRow: View {
                     pills(all: false)
                     EmptyView()
                 }
+                if !family.managedKeys.isEmpty {
+                    if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                        KIconMenu(systemImage: family.fonts.contains { !$0.teamIDs.isEmpty } ? "person.2.fill" : "person.2",
+                                  help: L10n.t("Delen met team", "Share with team")) {
+                            FamilyShareItems(family: family)
+                        }
+                    }
+                    KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
+                        FamilyExportItems(family: family)
+                    }
+                }
                 KIconMenu(systemImage: "ellipsis", help: L10n.t("Meer", "More")) {
-                    FamilyActionItems(family: family)
+                    FamilyActionItems(family: family, all: false)
                 }
                 CompareToggle(isOn: compare.contains(representative.id), disabled: compare.isFull) {
                     compare.toggle(representative.id)
@@ -1036,33 +1075,36 @@ struct FontDetailPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(font.displayName).kText(.section).fixedSize(horizontal: false, vertical: true)
-                    Text("\(font.family) · \(font.style)").kText(.small, KColor.inkMuted)
-                }
-
-                HStack(spacing: 6) {
-                    SourcePill(text: SourcePill.title(font.source), tone: SourcePill.tone(font.source))
-                    if let client = font.client { SourcePill(text: client, tone: .success, icon: "folder.fill") }
-                    if font.variable { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(font.displayName).kText(.section).fixedSize(horizontal: false, vertical: true)
+                        Text("\(font.family) · \(font.style)").kText(.small, KColor.inkMuted)
+                    }
+                    HStack(spacing: 6) {
+                        SourcePill(text: SourcePill.title(font.source), tone: SourcePill.tone(font.source))
+                        if let client = font.client { SourcePill(text: client, tone: .success, icon: "folder.fill") }
+                        if font.variable { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+                    }
                 }
 
                 specimenBox
 
-                if let key = font.managedKey { activeCard(key) }
+                if let key = font.managedKey {
+                    section(L10n.t("Op deze Mac", "On this Mac")) { activeCard(key) }
+                }
 
-                actions
+                section(L10n.t("Doen", "Actions")) { actions }
 
                 if let d = details {
-                    infoRows(d)
+                    section(L10n.t("Over dit font", "About this font")) { infoRows(d) }
                     languages(d)
                     license(d)
                 } else {
                     ProgressView().controlSize(.small)
                 }
             }
-            .padding(20)
+            .padding(24)
         }
         .task {
             let font = self.font
@@ -1073,7 +1115,7 @@ struct FontDetailPanel: View {
     private func activeCard(_ key: String) -> some View {
         let on = catalog.isActive(font)
         let summary = coordinator.localFonts.first { $0.key == key }
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 14) {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(on ? L10n.t("Aan op deze Mac", "On on this Mac") : L10n.t("Uit op deze Mac", "Off on this Mac")).kText(.bodyMedium)
@@ -1101,8 +1143,17 @@ struct FontDetailPanel: View {
             }
         }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(KColor.card))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+    }
+
+    /// Een blok met een klein kopje erboven.
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).kText(.subheading, KColor.inkMuted).padding(.horizontal, 4)
+            content()
+        }
     }
 
     private var specimenBox: some View {
@@ -1178,56 +1229,56 @@ struct FontDetailPanel: View {
         coordinator.localFonts.first { $0.key.split(separator: "+").contains { $0 == font.postScriptName } }?.key
     }
 
+    /// Wat je met dit font kunt: elke keuze een eigen regel met uitleg, zodat het duidelijk is wat er gebeurt.
     private var actions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Button(action: showCharacters) {
-                    Label(L10n.t("Alle tekens", "All characters"), systemImage: "character.textbox")
-                }
-                .buttonStyle(.kinsmen(.outline, .sm))
-                Button(action: toggleCompare) {
-                    Label(isCompared ? L10n.t("Vergeleken", "Comparing") : L10n.t("Vergelijk", "Compare"),
-                          systemImage: isCompared ? "checkmark" : "plus")
-                }
-                .buttonStyle(.kinsmen(isCompared ? .secondary : .outline, .sm))
+        let familyKeys = coordinator.localFonts.filter { $0.family == font.family }
+        return KCard(padding: 6) {
+            KActionRow(systemImage: "character.textbox", title: L10n.t("Alle tekens", "All characters"),
+                       detail: L10n.t("Bekijk elk teken in dit font", "See every character in this font"), perform: showCharacters)
+            KActionRow(systemImage: isCompared ? "checkmark" : "square.split.2x1",
+                       title: isCompared ? L10n.t("Wordt vergeleken", "Being compared") : L10n.t("Vergelijken", "Compare"),
+                       detail: isCompared ? L10n.t("Klik om weg te halen uit de vergelijking", "Click to remove from the comparison")
+                                          : compareFull ? L10n.t("Er staan al 4 fonts klaar", "4 fonts are already chosen")
+                                                        : L10n.t("Naast andere fonts zetten", "Put side by side with other fonts"),
+                       perform: toggleCompare)
                 .disabled(compareFull && !isCompared)
+            if let key = exportKey {
+                if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                    let inTeams = Set(familyKeys.first?.teamIDs ?? []).filter { id in familyKeys.allSatisfy { $0.teamIDs.contains(id) } }
+                    KActionRow(systemImage: inTeams.isEmpty ? "person.2" : "person.2.fill",
+                               title: L10n.t("Delen met team", "Share with team"),
+                               detail: inTeams.isEmpty ? L10n.t("De hele familie, voor iedereen in het team", "The whole family, for everyone in the team")
+                                                       : L10n.t("Gedeeld met \(inTeams.map { coordinator.teamName($0) }.sorted().joined(separator: ", "))",
+                                                                "Shared with \(inTeams.map { coordinator.teamName($0) }.sorted().joined(separator: ", "))"),
+                               action: nil, menuEdge: .leading) {
+                        TeamMenuItems(keys: familyKeys.map(\.key), inTeams: inTeams, displayName: font.family)
+                    }
+                }
+                KActionRow(systemImage: "square.and.arrow.up", title: L10n.t("Exporteren", "Export"),
+                           detail: L10n.t("Als bestanden of zip, bijvoorbeeld voor een klant", "As files or zip, for example for a client"),
+                           action: nil, menuEdge: .leading) {
+                    KMenuSection(font.displayName) { ExportMenuItems(keys: [key], name: font.displayName) }
+                    if familyKeys.count > 1 {
+                        KMenuDivider()
+                        KMenuSection(L10n.t("Hele familie (\(familyKeys.count))", "Whole family (\(familyKeys.count))")) {
+                            KMenuButton(L10n.t("Als bestanden…", "As files…")) { coordinator.export(familyKeys.map(\.key), name: font.family, asZip: false) }
+                            KMenuButton(L10n.t("Als zip…", "As zip…")) { coordinator.export(familyKeys.map(\.key), name: font.family, asZip: true) }
+                        }
+                    }
+                }
             }
-            HStack(spacing: 8) {
-                if let key = exportKey, coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
-                    let summary = coordinator.localFonts.first { $0.key == key }
-                    let family = coordinator.localFonts.filter { $0.family == font.family }
-                    KIconMenu(systemImage: (summary?.teamIDs.isEmpty ?? true) ? "person.2" : "person.2.fill",
-                              help: L10n.t("Delen met je team", "Share with your team"), bordered: true) {
-                        TeamMenuItems(keys: family.map(\.key),
-                                      inTeams: Set(family.first?.teamIDs ?? []).filter { id in family.allSatisfy { $0.teamIDs.contains(id) } },
-                                      displayName: font.family)
+            if font.source == .adobe {
+                KActionRow(systemImage: "a.square", title: L10n.t("Open Creative Cloud", "Open Creative Cloud"),
+                           detail: L10n.t("Adobe Fonts beheer je daar", "Adobe Fonts are managed there"), perform: {
+                    if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.adobe.acc.AdobeCreativeCloud") {
+                        NSWorkspace.shared.openApplication(at: app, configuration: .init())
                     }
-                }
-                if let key = exportKey {
-                    KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export"), bordered: true) {
-                        ExportMenuItems(keys: [key], name: font.displayName)
-                        let family = coordinator.localFonts.filter { $0.family == font.family }.map(\.key)
-                        if family.count > 1 {
-                            KMenuDivider()
-                            KMenuButton(L10n.t("Hele familie exporteren…", "Export whole family…")) {
-                                coordinator.export(family, name: font.family, asZip: false)
-                            }
-                        }
-                    }
-                }
-                if font.source == .adobe {
-                    Button(L10n.t("Open Creative Cloud", "Open Creative Cloud")) {
-                        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.adobe.acc.AdobeCreativeCloud") {
-                            NSWorkspace.shared.openApplication(at: app, configuration: .init())
-                        }
-                    }
-                    .buttonStyle(.kinsmen(.outline, .sm))
-                } else if !font.path.isEmpty {
-                    Button(L10n.t("Toon in Finder", "Show in Finder")) {
-                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: font.path)])
-                    }
-                    .buttonStyle(.kinsmen(.outline, .sm))
-                }
+                })
+            } else if !font.path.isEmpty {
+                KActionRow(systemImage: "folder", title: L10n.t("Toon in Finder", "Show in Finder"),
+                           detail: L10n.t("Het bestand op deze Mac", "The file on this Mac"), perform: {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: font.path)])
+                })
             }
         }
     }

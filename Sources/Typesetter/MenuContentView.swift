@@ -323,25 +323,36 @@ struct TeamMenuItems: View {
     /// Teams waar (alle) fonts al in zitten.
     let inTeams: Set<String>
     let displayName: String
+    /// Gekozen team (tweede stap): met welke klant, of eruit halen.
+    @State private var chosen: String?
 
     var body: some View {
         let teams = coordinator.teams.filter { $0.available && $0.canWrite }
         if teams.isEmpty {
             KMenuNote(L10n.t("Geen team om mee te delen", "No team to share with"))
-        }
-        ForEach(Array(teams.enumerated()), id: \.element.id) { index, team in
-            if index > 0 { KMenuDivider() }
+        } else if let id = chosen, let team = teams.first(where: { $0.teamID == id }) {
+            KMenuStepButton(L10n.t("Delen met team", "Share with team"), back: true) { chosen = nil }
             if inTeams.contains(team.teamID) {
-                KMenuButton(L10n.t("Haal uit \(team.name)…", "Remove from \(team.name)…"), role: .destructive) {
-                    coordinator.remove(keys, from: team, displayName: displayName)
+                KMenuSection(team.name) {
+                    KMenuButton(L10n.t("Haal uit \(team.name)…", "Remove from \(team.name)…"), role: .destructive) {
+                        coordinator.remove(keys, from: team, displayName: displayName)
+                    }
                 }
             } else {
-                KMenuSection(L10n.t("Deel met \(team.name)", "Share with \(team.name)")) {
+                KMenuSection(L10n.t("\(team.name): bij welke klant?", "\(team.name): which client?")) {
                     KMenuButton(L10n.t("Zonder klant", "No client")) { coordinator.share(keys, with: team) }
                     ForEach(coordinator.clientNames(in: team), id: \.self) { client in
-                        KMenuButton(L10n.t("Bij \(client)", "Under \(client)")) { coordinator.share(keys, with: team, client: client) }
+                        KMenuButton(client) { coordinator.share(keys, with: team, client: client) }
                     }
                     KMenuButton(L10n.t("Nieuwe klant…", "New client…")) { coordinator.shareWithNewClient(keys, with: team) }
+                }
+            }
+        } else {
+            KMenuSection(L10n.t("Delen met team", "Share with team")) {
+                ForEach(teams) { team in
+                    KMenuStepButton(team.name, detail: inTeams.contains(team.teamID) ? L10n.t("gedeeld", "shared") : nil) {
+                        chosen = team.teamID
+                    }
                 }
             }
         }
@@ -484,71 +495,120 @@ struct SyncModeView: View {
 struct SettingsTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @AppStorage("showFontPreviews") private var showPreviews = true
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
+    /// Breed venster: twee kolommen naast elkaar.
+    var twoColumns = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            KSubheading(L10n.t("Sync", "Sync")).padding(.top, 8)
-            KCard(padding: 4) {
-                settingRow(L10n.t("Sync pauzeren", "Pause syncing"), isOn: $coordinator.paused)
-                divider
-                settingRow(L10n.t("Starten bij inloggen", "Launch at login"),
-                           detail: L10n.t("Typesetter start dan in de menubalk; het venster blijft dicht.",
-                                          "Typesetter then starts in the menu bar; the window stays closed."),
-                           isOn: Binding(get: { coordinator.launchAtLogin }, set: { coordinator.setLaunchAtLogin($0) }))
-                    .disabled(!LoginItem.isAvailable)
-                divider
-                settingRow(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
-                           isOn: $coordinator.notificationsEnabled)
-                divider
-                settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
-                           detail: collectionsDetail, isOn: $coordinator.syncCollections)
-                divider
-                settingRow(L10n.t("Namen tonen in het font zelf", "Show names in the font itself"),
-                           isOn: $showPreviews)
+        if twoColumns {
+            HStack(alignment: .top, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) { appearanceSection; syncSection; syncModeSection }
+                    .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 8) { collectionsSection; updatesSection; macSection; footer }
+                    .frame(maxWidth: .infinity)
             }
-
-            KSubheading(L10n.t("Collecties", "Collections")).padding(.top, 8)
-            CollectionsCard()
-
-            KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 8)
-            KCard { SyncModeView() }
-
-            KSubheading(L10n.t("Updates", "Updates")).padding(.top, 8)
-            UpdatesCard()
-
-            KSubheading(L10n.t("Deze Mac", "This Mac")).padding(.top, 8)
-            KCard(padding: 4) {
-                infoRow(L10n.t("Naam", "Name"), coordinator.deviceName)
-                if let names = coordinator.report?.deviceNames, !names.isEmpty {
-                    divider
-                    infoRow(L10n.t("Macs", "Macs"), names.joined(separator: ", "))
-                }
-                divider
-                buttonRow(L10n.t("Je Fonts-map", "Your Fonts folder")) {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Fonts"))
-                }
-                divider
-                buttonRow(L10n.t("Bibliotheek", "Library")) { coordinator.revealLibrary() }
-                divider
-                buttonRow(L10n.t("Logboek", "Log")) { coordinator.revealLog() }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                appearanceSection; syncSection; collectionsSection; syncModeSection; updatesSection; macSection; footer
             }
-
-            if !LoginItem.isAvailable {
-                Text(L10n.t("Starten bij inloggen en meldingen werken alleen als Typesetter als app is gebouwd (scripts/build-app.sh).",
-                            "Launch at login and notifications only work when Typesetter is built as an app (scripts/build-app.sh)."))
-                    .kText(.caption, KColor.inkMuted)
-                    .padding(.horizontal, 4)
-            }
-
-            HStack {
-                Text(appVersion).kText(.caption, KColor.inkMuted)
-                Spacer()
-                Button(L10n.t("Stop Typesetter", "Quit Typesetter")) { NSApplication.shared.terminate(nil) }
-                    .buttonStyle(.kinsmen(.outline, .sm))
-            }
-            .padding(.horizontal, 4)
-            .padding(.top, 8)
         }
+    }
+
+    @ViewBuilder
+    private var appearanceSection: some View {
+        KSubheading(L10n.t("Weergave", "Appearance"))
+        KCard(padding: 4) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L10n.t("Licht of donker", "Light or dark")).kText(.body)
+                KSegmented(selection: Binding(get: { appearance }, set: { value in
+                    appearance = value
+                    AppAppearance.apply(AppAppearance(rawValue: value))
+                }), options: [
+                    (AppAppearance.system.rawValue, L10n.t("Zoals macOS", "Same as macOS")),
+                    (AppAppearance.light.rawValue, L10n.t("Licht", "Light")),
+                    (AppAppearance.dark.rawValue, L10n.t("Donker", "Dark")),
+                ], height: 36, icons: ["circle.lefthalf.filled", "sun.max", "moon"])
+            }
+            .padding(8)
+        }
+    }
+
+    @ViewBuilder
+    private var syncSection: some View {
+        KSubheading(L10n.t("Sync", "Sync")).padding(.top, 12)
+        KCard(padding: 4) {
+            settingRow(L10n.t("Sync pauzeren", "Pause syncing"), isOn: $coordinator.paused)
+            divider
+            settingRow(L10n.t("Starten bij inloggen", "Launch at login"),
+                       detail: L10n.t("Typesetter start dan in de menubalk; het venster blijft dicht.",
+                                      "Typesetter then starts in the menu bar; the window stays closed."),
+                       isOn: Binding(get: { coordinator.launchAtLogin }, set: { coordinator.setLaunchAtLogin($0) }))
+                .disabled(!LoginItem.isAvailable)
+            divider
+            settingRow(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
+                       isOn: $coordinator.notificationsEnabled)
+            divider
+            settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
+                       detail: collectionsDetail, isOn: $coordinator.syncCollections)
+            divider
+            settingRow(L10n.t("Namen tonen in het font zelf", "Show names in the font itself"),
+                       isOn: $showPreviews)
+        }
+        if !LoginItem.isAvailable {
+            Text(L10n.t("Starten bij inloggen en meldingen werken alleen als Typesetter als app is gebouwd (scripts/build-app.sh).",
+                        "Launch at login and notifications only work when Typesetter is built as an app (scripts/build-app.sh)."))
+                .kText(.caption, KColor.inkMuted)
+                .padding(.horizontal, 4)
+        }
+    }
+
+    @ViewBuilder
+    private var collectionsSection: some View {
+        KSubheading(L10n.t("Collecties", "Collections")).padding(.top, twoColumns ? 0 : 12)
+        CollectionsCard()
+    }
+
+    @ViewBuilder
+    private var syncModeSection: some View {
+        KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 12)
+        KCard { SyncModeView() }
+    }
+
+    @ViewBuilder
+    private var updatesSection: some View {
+        KSubheading(L10n.t("Updates", "Updates")).padding(.top, 12)
+        UpdatesCard()
+    }
+
+    @ViewBuilder
+    private var macSection: some View {
+        KSubheading(L10n.t("Deze Mac", "This Mac")).padding(.top, 12)
+        KCard(padding: 4) {
+            infoRow(L10n.t("Naam", "Name"), coordinator.deviceName)
+            if let names = coordinator.report?.deviceNames, !names.isEmpty {
+                divider
+                infoRow(L10n.t("Macs", "Macs"), names.joined(separator: ", "))
+            }
+            divider
+            buttonRow(L10n.t("Je Fonts-map", "Your Fonts folder")) {
+                NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Fonts"))
+            }
+            divider
+            buttonRow(L10n.t("Bibliotheek", "Library")) { coordinator.revealLibrary() }
+            divider
+            buttonRow(L10n.t("Logboek", "Log")) { coordinator.revealLog() }
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Text(appVersion).kText(.caption, KColor.inkMuted)
+            Spacer()
+            Button(L10n.t("Stop Typesetter", "Quit Typesetter")) { NSApplication.shared.terminate(nil) }
+                .buttonStyle(.kinsmen(.outline, .sm))
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 12)
     }
 
     private var divider: some View {

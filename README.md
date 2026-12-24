@@ -18,8 +18,9 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 Het venster van Typesetter toont **alle** fonts die op deze Mac actief zijn: je eigen fonts, teamfonts, systeemfonts
 van Apple, Adobe Fonts en de rest. Bovenin zie je of alles gesynct is; de knop met de pijlen synct meteen.
 In de zijbalk staan ook je **teams** (klanten beheren, fonts delen, team verlaten), **Instellingen** en de
-**Prullenbak**. Met ••• bij een familie (of rechtsklik) exporteer je, deel je met een team of zet je *niet syncen*
-aan; dat kan ook in het paneel rechts als je een font aanklikt. De groepen in de zijbalk klap je in en uit met hun
+**Prullenbak**. Bij elke familie staan knoppen om te delen met een team (eerst kies je het team, dan de klant) en om
+te exporteren; onder ••• zet je *niet syncen* aan of toon je de bestanden in de Finder. Rechtsklik geeft alles bij elkaar.
+Hetzelfde staat in het paneel rechts als je een font aanklikt. De groepen in de zijbalk klap je in en uit met hun
 kopje; Typesetter onthoudt dat.
 
 - Links kies je de bron (Alle, Mijn fonts, Team, Systeem, Adobe Fonts, Overig), een klant of een collectie.

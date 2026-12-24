@@ -13,8 +13,12 @@ SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, letters, knoppen, me
    In alle drie gebruik je `KMenuButton`, `KMenuSection`, `KMenuDivider` en `KMenuNote`. Zo ziet elk menu er
    hetzelfde uit: een witte kaart met regels, in de letters en kleuren van Kinsmen.
 2. **Niets alleen onder rechtsklik.** Wat je met rechtsklikken kunt, kun je ook met een zichtbare knop op dezelfde
-   plek, meestal ••• (`KIconMenu(systemImage: "ellipsis")`). Zet de keuzes in één view en gebruik die op beide
-   plekken (zie `FamilyActionItems`).
+   plek: een eigen knop voor de belangrijkste dingen (delen, exporteren) en ••• (`KIconMenu(systemImage: "ellipsis")`)
+   voor de rest. Zet de keuzes in één view en gebruik die op beide plekken (zie `FamilyActionItems`).
+8. **Delen met een team** heet altijd "Delen met team". Eerst kies je het team, dan de klant (`TeamMenuItems`), ook
+   als er maar één team is.
+9. **Instellingen en andere brede pagina's** vullen het paneel: in een breed venster twee kolommen naast elkaar.
+10. **Een keuzelijst als licht/donker** (`KSegmented`) krijgt pictogrammen als die bestaan.
 3. **Het hoofdscherm is `AppFrameView`**, zoals `app-frame.tsx`: een rand (`KChrome.backdrop`) om een donker frame
    (hoeken 36), daarin de zijbalk, en de pagina op een paneel (hoeken 28). Het frame is in licht en donker gelijk.
 4. **De zijbalk** bestaat uit inklapbare groepen (`NavSection`, onthouden per groep) met `SidebarItem`-regels:

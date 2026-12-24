@@ -273,6 +273,8 @@ struct KSegmented<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, title: String)]
     var height: CGFloat = 40
+    /// Optioneel een pictogram per keuze, voor de tekst.
+    var icons: [String] = []
 
     @Namespace private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -287,9 +289,10 @@ struct KSegmented<Value: Hashable>: View {
                         withAnimation(.easeInOut(duration: 0.2)) { selection = option.value }
                     }
                 } label: {
-                    Text(option.title)
-                        .font(KFont.body(13, weight: 500))
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        if index < icons.count { Image(systemName: icons[index]).font(.system(size: 12, weight: .medium)) }
+                        Text(option.title).font(KFont.body(13, weight: 500)).lineLimit(1)
+                    }
                         .foregroundStyle(selected ? KColor.page : KColor.ink)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background {
@@ -534,6 +537,41 @@ struct KMenuButton: View {
     }
 }
 
+/// Een keuze die binnen het menu een volgende stap toont (het menu blijft open), met een pijltje.
+struct KMenuStepButton: View {
+    let title: String
+    var detail: String?
+    var back = false
+    let action: () -> Void
+    @State private var hovering = false
+
+    init(_ title: String, detail: String? = nil, back: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.back = back
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if back { Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold)) }
+                Text(title).font(back ? KText.caption.font : KText.small.font).lineLimit(1)
+                Spacer(minLength: 8)
+                if let detail { Text(detail).kText(.caption, KColor.inkMuted).lineLimit(1) }
+                if !back { Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(KColor.inkMuted) }
+            }
+            .foregroundStyle(back ? KColor.inkMuted : KColor.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? KColor.hover : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
 /// Kopje boven een groep keuzes.
 struct KMenuSection<Content: View>: View {
     let title: String
@@ -736,6 +774,8 @@ struct KActionRow<Content: View>: View {
     var action: (() -> Void)?
     /// Alleen voor schermafbeeldingen in de automatische test: het menu opent vanzelf.
     var startOpen = false
+    /// Aan welke kant het menu opent.
+    var menuEdge: Edge = .trailing
     @ViewBuilder let menu: () -> Content
     @State private var hovering = false
     @State private var open = false
@@ -771,7 +811,7 @@ struct KActionRow<Content: View>: View {
         .onAppear {
             if startOpen { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { open = true } }
         }
-        .popover(isPresented: $open, arrowEdge: .trailing) {
+        .popover(isPresented: $open, arrowEdge: menuEdge) {
             KMenuPanel(close: { open = false }, content: menu)
         }
     }

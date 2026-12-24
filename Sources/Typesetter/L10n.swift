@@ -14,6 +14,7 @@ enum L10n {
     static func fonts(_ n: Int) -> String { n == 1 ? "1 font" : "\(n) fonts" }
 
     static func relative(_ date: Date) -> String {
+        if abs(date.timeIntervalSinceNow) < 60 { return t("zojuist", "just now") }
         let f = RelativeDateTimeFormatter()
         f.locale = Locale(identifier: isDutch ? "nl_NL" : "en_US")
         f.unitsStyle = .full
