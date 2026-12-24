@@ -155,7 +155,7 @@ struct SettingsPage: View {
                                 (AppAppearance.light.rawValue, L10n.t("Licht", "Light")),
                                 (AppAppearance.dark.rawValue, L10n.t("Donker", "Dark")),
                             ], height: 32)
-                            .frame(width: 300)
+                            .frame(width: 380)
                         }
                     }
                     SettingsTab()

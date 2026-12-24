@@ -2,35 +2,6 @@
 import SwiftUI
 import TypesetterCore
 
-struct TeamTab: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    @State private var selected: String?
-
-    var body: some View {
-        let teams = coordinator.teams
-        if let first = teams.first {
-            let team = teams.first { $0.teamID == selected } ?? first
-            VStack(alignment: .leading, spacing: 12) {
-                if teams.count > 1 {
-                    if teams.count <= 3 {
-                        KSegmented(selection: Binding(get: { team.teamID }, set: { selected = $0 }),
-                                   options: teams.map { (value: $0.teamID, title: $0.name) }, height: 36)
-                    } else {
-                        Picker(L10n.t("Team", "Team"), selection: Binding(get: { team.teamID }, set: { selected = $0 })) {
-                            ForEach(teams) { Text($0.name).tag($0.teamID) }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                    }
-                }
-                TeamDetail(team: team).id(team.teamID)
-            }
-        } else {
-            NoTeamView()
-        }
-    }
-}
-
 /// Uitleg en de knop om een team te maken of er lid van te worden.
 struct NoTeamView: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
@@ -38,7 +9,9 @@ struct NoTeamView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L10n.t("Deel fonts met je team", "Share fonts with your team"))
-                .kText(.heading)
+                .font(KFont.display(28, weight: 600))
+                .tracking(-0.6)
+                .foregroundStyle(KColor.ink)
             Text(L10n.t("Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die je erin zet, komen vanzelf bij iedereen in het team.",
                         "A team library is a shared folder in iCloud Drive. Fonts you put in it reach everyone on the team automatically."))
                 .kText(.small, KColor.inkMuted)
@@ -107,7 +80,11 @@ struct TeamDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(team.name).kText(.heading)
+                    Text(team.name)
+                        .font(KFont.display(28, weight: 600))
+                        .tracking(-0.6)
+                        .foregroundStyle(KColor.ink)
+                        .lineLimit(1)
                     Text(subtitle)
                         .kText(.small, KColor.inkMuted)
                         .lineLimit(2)

@@ -48,8 +48,8 @@ struct FirstSyncView: View {
                     .frame(maxHeight: 320)
                 }
 
-                Text(L10n.t("Tip: wil je een font niet syncen? Zet hem dan eerst uit in het menubalk-menu onder Fonts.",
-                            "Tip: don't want to sync a font? Switch it off first in the menu bar menu under Fonts."))
+                Text(L10n.t("Tip: wil je een font niet syncen? Kies Later, rechtsklik in het venster op de familie en kies Niet syncen.",
+                            "Tip: don't want to sync a font? Choose Later, right-click the family in the window and choose Don't sync."))
                     .kText(.caption, KColor.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
