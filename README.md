@@ -21,9 +21,9 @@ fonts, teamfonts, systeemfonts van Apple, Adobe Fonts en de rest.
 - Klik op een font voor de details: versie, maker, ontwerper, licentie, talen, aantal tekens, variabele assen en het
   bestand. Eigen fonts en teamfonts kun je daar ook exporteren; bij Adobe Fonts opent de knop Creative Cloud.
 - Systeemfonts en Adobe Fonts kun je bekijken, maar niet syncen, exporteren of verwijderen.
-- **Vergelijk**: klik op + bij een font (tot 8) en kies bovenin *Vergelijk*: alle fonts onder elkaar met dezelfde
-  tekst en grootte.
-- **Tekens**: alle tekens van een font, per groep (hoofdletters, kleine letters, cijfers, leestekens, symbolen,
+- **Vergelijk**: klik op + bij een font (tot 8); onderaan de lijst verschijnt een balk met *Vergelijk*: alle fonts
+  onder elkaar met dezelfde tekst en grootte. Met **← Terug** (of Esc) ga je terug naar de lijst.
+- **Alle tekens** (knop bij een font): alle tekens van een font, per groep (hoofdletters, kleine letters, cijfers, leestekens, symbolen,
   accenten). Klik op een teken voor de naam, de Unicode-code en een knop om het te kopiëren.
 - **Aan en uit**: fonts die Typesetter beheert (je eigen fonts en teamfonts) zet je met de schakelaar per font of
   familie aan of uit, of in één keer voor een hele klant, team of collectie (knop met het aan/uit-teken naast de
@@ -36,7 +36,8 @@ fonts, teamfonts, systeemfonts van Apple, Adobe Fonts en de rest.
   Adobe Fonts en /Library/Fonts), kapotte bestanden en verouderde Type 1-fonts, met uitleg per soort. Extra
   exemplaren in je eigen Fonts-map ruim je met één klik op: ze gaan naar de Prullenmand, het exemplaar met de
   hoogste versie blijft staan, en je andere Mac merkt er niets van.
-- Het venster heeft dezelfde opbouw als KC Plugin Manager: een donkere rand met kop en voet, en een lichte kaart.
+- Het venster heeft dezelfde opbouw als KC Plugin Manager: een rand met kop en voet, en een kaart. Met de knop
+  rechtsboven wissel je tussen licht en donker; rechtsklik op die knop voor *Zoals macOS*.
 
 ## Wat er gesynct wordt
 

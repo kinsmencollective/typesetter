@@ -10,6 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Alleen in de menubalk, geen icoon in het Dock.
         NSApp.setActivationPolicy(.accessory)
+        if let look = ProcessInfo.processInfo.environment["TYPESETTER_APPEARANCE"], let value = AppAppearance(rawValue: look) {
+            AppAppearance.apply(value, remember: false)
+        } else {
+            AppAppearance.apply()
+        }
         if ProcessInfo.processInfo.environment["TYPESETTER_DEMO"] == "1" {
             showDemoWindow()
         } else {

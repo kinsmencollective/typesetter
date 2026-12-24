@@ -5,14 +5,49 @@ import TypesetterCore
 
 /// De donkere rand om het venster, zoals bij KC Plugin Manager: in licht en donker gelijk.
 enum KChrome {
-    static let background = Color(red: 0x0B / 255, green: 0x0B / 255, blue: 0x0C / 255)
-    static let raised = Color(red: 0x1F / 255, green: 0x1F / 255, blue: 0x22 / 255)
-    static let raisedHover = Color(red: 0x2C / 255, green: 0x2C / 255, blue: 0x30 / 255)
-    static let line = Color(red: 0x34 / 255, green: 0x34 / 255, blue: 0x3A / 255)
-    static let text = Color(red: 0xF4 / 255, green: 0xF4 / 255, blue: 0xF1 / 255)
-    static let muted = Color(red: 0xA1 / 255, green: 0xA1 / 255, blue: 0xA6 / 255)
-    static let warning = Color(red: 0xFF / 255, green: 0xCB / 255, blue: 0x6B / 255)
-    static let nsBackground = NSColor(srgbRed: 0x0B / 255, green: 0x0B / 255, blue: 0x0C / 255, alpha: 1)
+    // Donker: zoals KC Plugin Manager. Licht: witte rand om de beige kaart.
+    static let background = dynamic(light: 0xFFFFFF, dark: 0x0B0B0C)
+    static let raised = dynamic(light: 0xEFEFEA, dark: 0x1F1F22)
+    static let raisedHover = dynamic(light: 0xE4E4DE, dark: 0x2C2C30)
+    static let line = dynamic(light: 0xD6D6D0, dark: 0x34343A)
+    static let text = dynamic(light: 0x0B0B0C, dark: 0xF4F4F1)
+    static let muted = dynamic(light: 0x5F5F66, dark: 0xA1A1A6)
+    static let warning = Color(nsColor: color(0xFFCB6B))
+    static let nsBackground = dynamicNS(light: 0xFFFFFF, dark: 0x0B0B0C)
+
+    private static func color(_ hex: UInt32) -> NSColor {
+        NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+
+    private static func dynamicNS(light: UInt32, dark: UInt32) -> NSColor {
+        NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light) }
+    }
+
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(nsColor: dynamicNS(light: light, dark: dark))
+    }
+}
+
+/// Licht, donker of zoals macOS. Geldt voor de hele app.
+enum AppAppearance: String {
+    case system, light, dark
+    static let key = "appearance"
+
+    static var current: AppAppearance {
+        AppAppearance(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system
+    }
+
+    @MainActor
+    static func apply(_ value: AppAppearance? = nil, remember: Bool = true) {
+        let value = value ?? current
+        if remember { UserDefaults.standard.set(value.rawValue, forKey: key) }
+        switch value {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
 }
 
 /// Het venster met alle fonts op deze Mac.
@@ -27,6 +62,8 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
             let host = NSHostingController(rootView: LibraryView()
                 .environmentObject(coordinator)
                 .environmentObject(catalog))
+            // De inhoud bepaalt niet hoe groot het venster is: dat doe jij.
+            host.sizingOptions = []
             let w = NSWindow(contentViewController: host)
             w.title = "Typesetter"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
@@ -127,8 +164,12 @@ struct LibraryView: View {
                 }
                 toolbar(kinds: true)
                 HStack(alignment: .top, spacing: 16) {
-                    fontList(families)
-                        .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 12) {
+                        fontList(families)
+                            .frame(maxHeight: .infinity)
+                        if !compare.ids.isEmpty { compareBar }
+                    }
+                    .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
                     detail
                         .frame(width: 310)
                         .frame(maxHeight: .infinity)
@@ -136,8 +177,11 @@ struct LibraryView: View {
             case .compare:
                 toolbar(kinds: false)
                 CompareView(fonts: comparedFonts, sample: sample, size: size,
-                            remove: { compare.remove($0.id) },
-                            clear: { compare.removeAll() },
+                            remove: {
+                                compare.remove($0.id)
+                                if compare.ids.isEmpty { mode = .fonts }
+                            },
+                            clear: { compare.removeAll(); mode = .fonts },
                             showDetails: { selected = $0; mode = .fonts })
             case .glyphs:
                 GlyphView(font: selected, family: selected.map { f in catalog.fonts.filter { $0.family == f.family } } ?? [],
@@ -150,7 +194,52 @@ struct LibraryView: View {
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
+    /// Onder de lijst, zodra je fonts met + hebt gekozen.
+    private var compareBar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "square.split.2x1").foregroundStyle(KColor.inkMuted)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L10n.t("\(L10n.fonts(compare.ids.count)) gekozen om te vergelijken",
+                            "\(L10n.fonts(compare.ids.count)) chosen to compare")).kText(.bodyMedium)
+                Text(comparedFonts.map(\.family).joined(separator: ", ")).kText(.caption, KColor.inkMuted).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button(L10n.t("Leegmaken", "Clear")) { compare.removeAll() }
+                .buttonStyle(.kinsmen(.ghost, .sm))
+            Button(L10n.t("Vergelijk", "Compare")) { mode = .compare }
+                .buttonStyle(.kinsmen(.primary, .sm))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(KColor.card))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+    }
+
+    @ViewBuilder
     private func cardHeader(_ families: [CatalogFamily]) -> some View {
+        if mode == .fonts {
+            listHeader(families)
+        } else {
+            HStack(alignment: .center, spacing: 14) {
+                Button { mode = .fonts } label: {
+                    Label(L10n.t("Terug", "Back"), systemImage: "chevron.left")
+                }
+                .buttonStyle(.kinsmen(.outline, .sm))
+                .keyboardShortcut(.cancelAction)
+                .help(L10n.t("Terug naar de lijst (Esc)", "Back to the list (Esc)"))
+                Text(mode == .compare ? L10n.t("Vergelijken", "Compare")
+                     : L10n.t("Alle tekens", "All characters") + (selected.map { " · " + $0.family } ?? ""))
+                    .font(KFont.display(28, weight: 600))
+                    .tracking(-0.6)
+                    .foregroundStyle(KColor.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+            }
+            .frame(height: 36)
+        }
+    }
+
+    private func listHeader(_ families: [CatalogFamily]) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Text(scopeTitle)
                 .font(KFont.display(28, weight: 600))
@@ -173,14 +262,8 @@ struct LibraryView: View {
                 }
             }
             Spacer(minLength: 12)
-            KSegmented(selection: $mode, options: [
-                (LibraryMode.fonts, L10n.t("Fonts", "Fonts")),
-                (LibraryMode.compare, compare.ids.isEmpty ? L10n.t("Vergelijk", "Compare")
-                    : L10n.t("Vergelijk (\(compare.ids.count))", "Compare (\(compare.ids.count))")),
-                (LibraryMode.glyphs, L10n.t("Tekens", "Characters")),
-            ], height: 36)
-            .frame(minWidth: 280, maxWidth: 340)
         }
+        .frame(height: 36)
     }
 
     private var scopeTitle: String {
@@ -208,11 +291,16 @@ struct LibraryView: View {
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
                     Image(systemName: "character.cursor.ibeam").foregroundStyle(KColor.inkMuted)
-                    TextField("", text: $sample, prompt: Text(L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"))
-                        .foregroundStyle(KColor.inkMuted))
+                    TextField("", text: $sample)
                         .textFieldStyle(.plain)
                         .font(KFont.body(14))
                         .foregroundStyle(KColor.ink)
+                        .background(alignment: .leading) {
+                            if sample.isEmpty {
+                                Text(L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"))
+                                    .font(KFont.body(14)).foregroundStyle(KColor.inkMuted).lineLimit(1).allowsHitTesting(false)
+                            }
+                        }
                     if !sample.isEmpty {
                         Button { sample = "" } label: { Image(systemName: "xmark.circle.fill") }
                             .buttonStyle(.plain)
@@ -327,7 +415,9 @@ struct LibraryView: View {
         if let text = env["TYPESETTER_LIBRARY_SAMPLE"] { sample = text }
         switch env["TYPESETTER_LIBRARY_MODE"] {
         case "compare": mode = .compare
-        case "glyphs": mode = .glyphs
+        case "glyphs":
+            if selected == nil { selected = families.first?.representative }
+            mode = .glyphs
         case "problems": filter.scope = .problems
         case "disabled": filter.scope = .disabled
         default: break
@@ -347,10 +437,7 @@ struct LibraryHeader: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Typesetter").font(KFont.display(20, weight: 600)).tracking(-0.3).foregroundStyle(KChrome.text)
-                Text("Kinsmen Collective").font(KFont.body(13, weight: 500)).foregroundStyle(KChrome.muted)
-            }
+            Text("Typesetter").font(KFont.display(22, weight: 600)).tracking(-0.4).foregroundStyle(KChrome.text)
             Spacer(minLength: 16)
             ChromeSearchField(placeholder: L10n.t("Zoek op naam, familie of klant", "Search name, family or client"), text: $search)
                 .frame(width: 320)
@@ -363,6 +450,29 @@ struct LibraryHeader: View {
             }
             .buttonStyle(ChromeButtonStyle(iconOnly: true))
             .help(L10n.t("Fonts opnieuw inlezen", "Read fonts again"))
+            AppearanceButton()
+        }
+    }
+}
+
+/// Wissel tussen licht en donker. Rechtsklik: weer zoals macOS.
+struct AppearanceButton: View {
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage(AppAppearance.key) private var stored = AppAppearance.system.rawValue
+
+    var body: some View {
+        Button {
+            AppAppearance.apply(scheme == .dark ? .light : .dark)
+            stored = AppAppearance.current.rawValue
+        } label: {
+            Image(systemName: scheme == .dark ? "sun.max" : "moon")
+        }
+        .buttonStyle(ChromeButtonStyle(iconOnly: true))
+        .help(scheme == .dark ? L10n.t("Licht", "Light") : L10n.t("Donker", "Dark"))
+        .contextMenu {
+            Button(L10n.t("Licht", "Light")) { AppAppearance.apply(.light); stored = "light" }
+            Button(L10n.t("Donker", "Dark")) { AppAppearance.apply(.dark); stored = "dark" }
+            Button(L10n.t("Zoals macOS", "Same as macOS")) { AppAppearance.apply(.system); stored = "system" }
         }
     }
 }
@@ -436,11 +546,18 @@ struct ChromeSearchField: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(KChrome.muted)
-            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(KChrome.muted))
+            // Eigen grijze tekst: die van macOS is op de donkere rand onleesbaar.
+            TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(KFont.body(14))
                 .foregroundStyle(KChrome.text)
                 .focused($focused)
+                .background(alignment: .leading) {
+                    if text.isEmpty {
+                        Text(placeholder).font(KFont.body(14)).foregroundStyle(KChrome.muted).lineLimit(1)
+                            .allowsHitTesting(false)
+                    }
+                }
             if !text.isEmpty {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)
@@ -451,6 +568,8 @@ struct ChromeSearchField: View {
         .frame(height: 44)
         .background(Capsule().fill(KChrome.raised))
         .overlay(Capsule().strokeBorder(focused ? KChrome.muted : .clear, lineWidth: 1))
+        .contentShape(Capsule())
+        .onTapGesture { focused = true }
     }
 }
 

@@ -84,7 +84,7 @@ jobs:
           sleep 9
           screencapture -x team-menu-demo.png
           kill $PID || true
-          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_SELECT=Didot build/Typesetter.app/Contents/MacOS/Typesetter > demo-library-app.log 2>&1 &
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_SELECT=Didot TYPESETTER_LIBRARY_COMPARE="Didot,Futura" build/Typesetter.app/Contents/MacOS/Typesetter > demo-library-app.log 2>&1 &
           PID=$!
           sleep 10
           screencapture -x library-demo.png
@@ -108,6 +108,16 @@ jobs:
           PID=$!
           sleep 10
           screencapture -x library-disabled.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_SELECT=Didot TYPESETTER_LIBRARY_COMPARE="Didot,Futura,Menlo" build/Typesetter.app/Contents/MacOS/Typesetter > demo-dark-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-dark.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=glyphs TYPESETTER_LIBRARY_SELECT=Baskerville build/Typesetter.app/Contents/MacOS/Typesetter > demo-glyphs-dark-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-glyphs-dark.png
           kill $PID || true
           cp "$HOME/Library/Logs/Typesetter.log" library-app.log || true
           TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-follower-app.log 2>&1 &
