@@ -821,6 +821,71 @@ final class SyncCoordinator: ObservableObject {
         share(keys, with: team, client: name)
     }
 
+    /// Fonts (of mappen met fonts) kiezen en op deze Mac installeren; de sync neemt ze daarna mee.
+    func installFonts() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.font, .folder]
+        panel.prompt = L10n.t("Installeer", "Install")
+        panel.message = L10n.t("Kies fonts of mappen met fonts. Ze komen in je Fonts-map en gaan mee naar je andere Mac.",
+                               "Choose fonts or folders with fonts. They go into your Fonts folder and to your other Mac.")
+        NSApp.activate()
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        let result = Self.install(panel.urls, into: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Fonts"))
+        SyncLog.write("fonts toegevoegd: \(result.added.count), al aanwezig: \(result.skipped.count), mislukt: \(result.failed.count)")
+        var text = result.added.isEmpty ? L10n.t("Geen nieuwe fonts toegevoegd.", "No new fonts added.")
+            : L10n.t("\(L10n.fonts(result.added.count)) toegevoegd.", "\(L10n.fonts(result.added.count)) added.")
+        if !result.skipped.isEmpty {
+            text += L10n.t(" \(L10n.fonts(result.skipped.count)) stond(en) er al.", " \(L10n.fonts(result.skipped.count)) already there.")
+        }
+        if !result.failed.isEmpty {
+            text += L10n.t(" Niet gelukt: \(result.failed.joined(separator: ", ")).", " Failed: \(result.failed.joined(separator: ", ")).")
+        }
+        message = text
+        syncNow(manual: true)
+    }
+
+    /// Kopieert fontbestanden (ook uit mappen) naar de Fonts-map. Een bestand met dezelfde naam blijft staan.
+    nonisolated static func install(_ urls: [URL], into folder: URL) -> (added: [String], skipped: [String], failed: [String]) {
+        let fm = FileManager.default
+        var files: [URL] = []
+        for url in urls {
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory) else { continue }
+            if isDirectory.boolValue {
+                let items = fm.enumerator(at: url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+                while let item = items?.nextObject() as? URL {
+                    if FontParser.supportedExtensions.contains(item.pathExtension.lowercased()) { files.append(item) }
+                }
+            } else if FontParser.supportedExtensions.contains(url.pathExtension.lowercased()) {
+                files.append(url)
+            }
+        }
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        var added: [String] = [], skipped: [String] = [], failed: [String] = []
+        for file in files {
+            let target = folder.appendingPathComponent(file.lastPathComponent)
+            if fm.fileExists(atPath: target.path) { skipped.append(file.lastPathComponent); continue }
+            do {
+                try fm.copyItem(at: file, to: target)
+                added.append(file.lastPathComponent)
+            } catch {
+                failed.append(file.lastPathComponent)
+            }
+        }
+        return (added, skipped, failed)
+    }
+
+    /// Klanten met hun fonts, voor snel exporteren.
+    var quickExportClients: [(name: String, keys: [String])] {
+        var byClient: [String: [String]] = [:]
+        for team in teams { for font in team.fonts { if let client = font.client { byClient[client, default: []].append(font.key) } } }
+        return byClient.map { (name: $0.key, keys: Array(Set($0.value))) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     /// Fonts kiezen in een venster en delen met het team, eventueel bij een klant.
     /// (Slepen vanuit de Finder lukt niet altijd: het menubalkvenster sluit als je naar de Finder gaat.)
     func addFonts(to team: TeamSummary, client: String?) {

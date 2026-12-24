@@ -6,9 +6,19 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let coordinator = SyncCoordinator()
     let updater = Updater()
+    /// Gestart bij het inloggen: dan alleen in de menubalk, zonder venster.
+    private var launchedAtLogin = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if let event = NSAppleEventManager.shared().currentAppleEvent,
+           event.eventID == AEEventID(kAEOpenApplication),
+           event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem) {
+            launchedAtLogin = true
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Alleen in de menubalk, geen icoon in het Dock.
+        // Zonder venster alleen in de menubalk; het venster zet het icoon in het Dock aan.
         NSApp.setActivationPolicy(.accessory)
         if let look = ProcessInfo.processInfo.environment["TYPESETTER_APPEARANCE"], let value = AppAppearance(rawValue: look) {
             AppAppearance.apply(value, remember: false)
@@ -20,9 +30,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             coordinator.start()
         }
-        if ProcessInfo.processInfo.environment["TYPESETTER_LIBRARY"] == "1" {
-            LibraryWindow.shared.show(coordinator: coordinator)
+        // Het grote venster is de app. Niet bij het inloggen en niet in de automatische tests.
+        let env = ProcessInfo.processInfo.environment
+        let automated = env["TYPESETTER_DEMO"] == "1" || env["TYPESETTER_AUTO_CONFIRM"] == "1"
+            || env.keys.contains { $0.hasPrefix("TYPESETTER_E2E") }
+        if env["TYPESETTER_LIBRARY"] == "1" || (!automated && !launchedAtLogin) {
+            LibraryWindow.shared.show(coordinator: coordinator, updater: updater)
         }
+    }
+
+    /// Typesetter nog eens openen (Dock, Finder, Spotlight) terwijl hij al draait: het venster tonen.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        LibraryWindow.shared.reopen()
+        return true
     }
 
     /// Alleen voor de automatische test: het menu met voorbeelddata in een gewoon venster,

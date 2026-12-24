@@ -57,10 +57,22 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     let catalog = FontCatalog()
 
-    func show(coordinator: SyncCoordinator) {
+    private weak var coordinator: SyncCoordinator?
+    private weak var updater: Updater?
+
+    /// Opnieuw openen met wat er al bekend is (Dock-icoon, app nog eens openen).
+    func reopen() {
+        guard let coordinator, let updater else { return }
+        show(coordinator: coordinator, updater: updater)
+    }
+
+    func show(coordinator: SyncCoordinator, updater: Updater) {
+        self.coordinator = coordinator
+        self.updater = updater
         if window == nil {
             let host = NSHostingView(rootView: LibraryView()
                 .environmentObject(coordinator)
+                .environmentObject(updater)
                 .environmentObject(catalog))
             // De inhoud bepaalt niet hoe groot het venster is: dat doe jij (ook niet bij Alle tekens of Vergelijken).
             host.sizingOptions = []
@@ -107,6 +119,7 @@ struct LibraryView: View {
     @State private var expanded: Set<String> = []
     @State private var mode: LibraryMode = .fonts
     @State private var compare = CompareList()
+    @State private var page: AppPage = .library
     @State private var didApplyEnvironment = false
 
     var body: some View {
@@ -116,9 +129,12 @@ struct LibraryView: View {
                 .padding(.top, 40)
                 .padding(.bottom, 20)
             HStack(alignment: .top, spacing: 12) {
-                LibrarySidebar(filter: $filter)
+                LibrarySidebar(filter: $filter, page: $page)
                     .frame(width: 210)
-                card
+                VStack(spacing: 0) {
+                    SyncBanners(showLocalOnly: true, bottomPadding: 12)
+                    card
+                }
             }
             .padding(.horizontal, 16)
             LibraryFooter()
@@ -134,23 +150,53 @@ struct LibraryView: View {
             catalog.update(report: coordinator.report)
         }
         .onChange(of: catalog.fonts) { applyEnvironmentOnce() }
-        .onChange(of: filter.search) { if !filter.search.isEmpty { mode = .fonts } }
+        .onChange(of: filter.search) { if !filter.search.isEmpty { mode = .fonts; page = .library } }
         .onChange(of: filter.scope) { mode = .fonts }
+        .onChange(of: catalog.request) { handleRequest() }
+        .onAppear { handleRequest() }
+    }
+
+    /// Wat de menubalk vraagt: een font, een lijst of een pagina.
+    private func handleRequest() {
+        guard let request = catalog.request else { return }
+        catalog.request = nil
+        mode = .fonts
+        switch request {
+        case .family(let name):
+            page = .library
+            filter = CatalogFilter()
+            filter.search = name
+            if let family = CatalogFamily.group(catalog.fonts.filter { $0.family == name }).first {
+                selected = family.representative
+            }
+        case .filter(let value):
+            page = .library
+            filter = value
+        case .page(let value):
+            page = value
+        }
     }
 
     // MARK: Kaart
 
     @ViewBuilder
     private var card: some View {
-        if filter.scope == .problems {
-            ProblemsView()
-                .padding(24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(KColor.page))
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        } else {
-            fontsCard
+        switch page {
+        case .library where filter.scope == .problems: pageCard { ProblemsView() }
+        case .library: fontsCard
+        case .team(let id): pageCard { TeamPage(teamID: id) }
+        case .addTeam: pageCard { AddTeamPage() }
+        case .settings: pageCard { SettingsPage() }
+        case .trash: pageCard { TrashPage() }
         }
+    }
+
+    private func pageCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(KColor.page))
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private var fontsCard: some View {
@@ -424,6 +470,12 @@ struct LibraryView: View {
         case "disabled": filter.scope = .disabled
         default: break
         }
+        switch env["TYPESETTER_LIBRARY_PAGE"] {
+        case "team": page = coordinator.teams.first.map { .team($0.teamID) } ?? .addTeam
+        case "settings": page = .settings
+        case "trash": page = .trash
+        default: break
+        }
     }
 }
 
@@ -441,6 +493,7 @@ extension View {
 
 struct LibraryHeader: View {
     @EnvironmentObject private var catalog: FontCatalog
+    @EnvironmentObject private var coordinator: SyncCoordinator
     @Binding var search: String
 
     var body: some View {
@@ -451,17 +504,28 @@ struct LibraryHeader: View {
                 .frame(width: 48, height: 48)
             Text("Typesetter").font(KFont.display(22, weight: 600)).tracking(-0.4).foregroundStyle(KChrome.text)
             Spacer(minLength: 16)
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                Text(coordinator.statusText)
+                    .font(KFont.body(13, weight: 500))
+                    .foregroundStyle(coordinator.statusIsBad ? KChrome.warning : KChrome.muted)
+                    .lineLimit(1)
+            }
+            .layoutPriority(-1)
             ChromeSearchField(placeholder: L10n.t("Zoek op naam, familie of klant", "Search name, family or client"), text: $search)
-                .frame(width: 320)
-            Button { catalog.reload() } label: {
-                if catalog.loading {
+                .frame(width: 300)
+            Button {
+                coordinator.syncNow(manual: true)
+                catalog.reload()
+            } label: {
+                if coordinator.phase == .syncing || catalog.loading {
                     ProgressView().controlSize(.small).tint(KChrome.text)
                 } else {
-                    Image(systemName: "arrow.clockwise")
+                    Image(systemName: "arrow.triangle.2.circlepath")
                 }
             }
             .buttonStyle(ChromeButtonStyle(iconOnly: true))
-            .help(L10n.t("Fonts opnieuw inlezen", "Read fonts again"))
+            .disabled(coordinator.phase == .noICloud)
+            .help(L10n.t("Sync nu en lees de fonts opnieuw in", "Sync now and read fonts again"))
             AppearanceButton()
         }
     }
@@ -589,14 +653,28 @@ struct LibrarySidebar: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var catalog: FontCatalog
     @Binding var filter: CatalogFilter
+    @Binding var page: AppPage
 
     var body: some View {
-        ScrollView {
+        VStack(spacing: 0) {
+            ScrollView { list }
+                .scrollIndicators(.never)
+            VStack(spacing: 2) {
+                Rectangle().fill(KChrome.line).frame(height: 1).padding(.horizontal, 14).padding(.bottom, 8)
+                pageItem(.settings, "gearshape", L10n.t("Instellingen", "Settings"))
+                pageItem(.trash, "trash", L10n.t("Prullenbak", "Trash"), count: coordinator.trash.count)
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private var list: some View {
             VStack(alignment: .leading, spacing: 2) {
                 item(.all, "textformat", L10n.t("Alle fonts", "All fonts"), catalog.fonts.count)
                 item(.source(.mine), "person", L10n.t("Mijn fonts", "My fonts"), count { $0.source == .mine })
                 if !coordinator.teams.isEmpty {
-                    item(.team(nil), "person.2", L10n.t("Team", "Team"), count { !$0.teamIDs.isEmpty })
+                    item(.team(nil), "person.2", L10n.t("Teamfonts", "Team fonts"), count { !$0.teamIDs.isEmpty })
                 }
                 item(.source(.system), "apple.logo", L10n.t("Systeem", "System"), count { $0.source == .system })
                 item(.source(.adobe), "a.square", "Adobe Fonts", count { $0.source == .adobe })
@@ -604,10 +682,19 @@ struct LibrarySidebar: View {
                 item(.disabled, "moon", L10n.t("Uitgezet", "Turned off"), count { !$0.active })
                     .padding(.top, 10)
                 SidebarItem(icon: "exclamationmark.triangle", title: L10n.t("Problemen", "Problems"),
-                            count: catalog.issues.count, isSelected: filter.scope == .problems,
+                            count: catalog.issues.count, isSelected: page == .library && filter.scope == .problems,
                             warning: !catalog.issues.isEmpty) {
                     filter.scope = .problems
+                    page = .library
                 }
+
+                heading(L10n.t("Teams", "Teams"))
+                ForEach(coordinator.teams) { team in
+                    pageItem(.team(team.teamID), team.available ? "person.2.fill" : "folder.badge.questionmark", team.name,
+                             count: team.fonts.count)
+                }
+                pageItem(.addTeam, "plus", coordinator.teams.isEmpty ? L10n.t("Team toevoegen", "Add a team")
+                                                                     : L10n.t("Nog een team", "Another team"))
 
                 let clients = Array(Set(catalog.fonts.compactMap(\.client))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
                 if !clients.isEmpty {
@@ -628,8 +715,16 @@ struct LibrarySidebar: View {
             }
             .padding(.horizontal, 6)
             .padding(.bottom, 16)
+    }
+
+    private func pageItem(_ target: AppPage, _ icon: String, _ title: String, count: Int? = nil) -> some View {
+        SidebarItem(icon: icon, title: title, count: count, isSelected: page == target) {
+            if target == .addTeam && !coordinator.teams.isEmpty {
+                coordinator.chooseTeamFolder()
+            } else {
+                page = target
+            }
         }
-        .scrollIndicators(.never)
     }
 
     private func heading(_ text: String) -> some View {
@@ -644,8 +739,9 @@ struct LibrarySidebar: View {
     private func count(_ predicate: (CatalogFont) -> Bool) -> Int { catalog.fonts.filter(predicate).count }
 
     private func item(_ scope: CatalogFilter.Scope, _ icon: String, _ title: String, _ count: Int) -> some View {
-        SidebarItem(icon: icon, title: title, count: count, isSelected: filter.scope == scope) {
+        SidebarItem(icon: icon, title: title, count: count, isSelected: page == .library && filter.scope == scope) {
             filter.scope = scope
+            page = .library
         }
     }
 }
@@ -654,7 +750,7 @@ struct LibrarySidebar: View {
 struct SidebarItem: View {
     let icon: String
     let title: String
-    let count: Int
+    let count: Int?
     let isSelected: Bool
     /// Telling in een waarschuwingskleur (bij Problemen).
     var warning = false
@@ -669,13 +765,13 @@ struct SidebarItem: View {
                     .frame(width: 18)
                 Text(title).font(KFont.body(14, weight: 500)).lineLimit(1)
                 Spacer(minLength: 4)
-                if warning {
+                if let count, warning {
                     Text(count.formatted()).font(KFont.body(12, weight: 600)).monospacedDigit()
                         .foregroundStyle(KChrome.background)
                         .padding(.horizontal, 7)
                         .frame(minWidth: 22, minHeight: 20)
                         .background(Capsule().fill(KChrome.warning))
-                } else {
+                } else if let count {
                     Text(count.formatted()).font(KFont.body(12, weight: 500)).monospacedDigit()
                         .foregroundStyle(isSelected ? KChrome.background.opacity(0.6) : KChrome.muted)
                 }
@@ -914,6 +1010,34 @@ struct LibraryFamilyRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { selected = representative }
+        .contextMenu { contextItems }
+    }
+
+    /// Rechtsklik: exporteren, delen, syncen, Finder.
+    @ViewBuilder
+    private var contextItems: some View {
+        let keys = family.managedKeys
+        if !keys.isEmpty {
+            let summaries = coordinator.localFonts.filter { keys.contains($0.key) }
+            Button(L10n.t("Exporteer…", "Export…")) { coordinator.export(keys, name: family.name, asZip: false) }
+            Button(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.export(keys, name: family.name, asZip: true) }
+            Divider()
+            if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                TeamMenuItems(keys: keys,
+                              inTeams: Set(summaries.first?.teamIDs ?? []).filter { id in summaries.allSatisfy { $0.teamIDs.contains(id) } },
+                              displayName: family.name)
+                Divider()
+            }
+            let excluded = !summaries.isEmpty && summaries.allSatisfy(\.excluded)
+            Button(excluded ? L10n.t("Wel syncen", "Sync again") : L10n.t("Niet syncen", "Don't sync")) {
+                coordinator.setExcluded(keys, !excluded)
+            }
+        }
+        if !family.representative.path.isEmpty {
+            Button(L10n.t("Toon in Finder", "Show in Finder")) {
+                NSWorkspace.shared.activateFileViewerSelecting(family.fonts.map { URL(fileURLWithPath: $0.path) }.filter { !$0.path.isEmpty })
+            }
+        }
     }
     /// Bron, klant of team, en "Variabel". Zonder `all` alleen de klant of het team.
     private func pills(all: Bool) -> some View {
@@ -1275,7 +1399,9 @@ struct FontDetailPanel: View {
 
     private func activeCard(_ key: String) -> some View {
         let on = catalog.isActive(font)
-        return HStack(alignment: .center, spacing: 12) {
+        let summary = coordinator.localFonts.first { $0.key == key }
+        return VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(on ? L10n.t("Aan op deze Mac", "On on this Mac") : L10n.t("Uit op deze Mac", "Off on this Mac")).kText(.bodyMedium)
                 Text(on ? L10n.t("Staat in al je apps.", "Available in all your apps.")
@@ -1286,6 +1412,21 @@ struct FontDetailPanel: View {
             }
             Spacer(minLength: 8)
             ActiveSwitch(isOn: on, keys: [key])
+        }
+        if let summary {
+            Rectangle().fill(KColor.line).frame(height: 1)
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("Syncen", "Sync")).kText(.bodyMedium)
+                    Text(summary.excluded ? L10n.t("Niet syncen: Typesetter laat dit font met rust.", "Not synced: Typesetter leaves this font alone.")
+                                          : L10n.t("Gaat mee naar je andere Mac.", "Goes to your other Mac."))
+                        .kText(.caption, KColor.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                KSwitch(isOn: Binding(get: { !summary.excluded }, set: { coordinator.setExcluded(key, !$0) }))
+            }
+        }
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
@@ -1379,6 +1520,16 @@ struct FontDetailPanel: View {
                 .disabled(compareFull && !isCompared)
             }
             HStack(spacing: 8) {
+                if let key = exportKey, coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                    let summary = coordinator.localFonts.first { $0.key == key }
+                    let family = coordinator.localFonts.filter { $0.family == font.family }
+                    KIconMenu(systemImage: (summary?.teamIDs.isEmpty ?? true) ? "person.2" : "person.2.fill",
+                              help: L10n.t("Delen met je team", "Share with your team"), bordered: true) {
+                        TeamMenuItems(keys: family.map(\.key),
+                                      inTeams: Set(family.first?.teamIDs ?? []).filter { id in family.allSatisfy { $0.teamIDs.contains(id) } },
+                                      displayName: font.family)
+                    }
+                }
                 if let key = exportKey {
                     KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export"), bordered: true) {
                         ExportMenuItems(keys: [key], name: font.displayName)

@@ -1,19 +1,25 @@
 # Typesetter
 
-Een menubalk-app voor macOS die je zelf geïnstalleerde fonts gelijk houdt op al je Macs.
+Een fontmanager voor macOS die je zelf geïnstalleerde fonts gelijk houdt op al je Macs.
 Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even later ook op je MacBook thuis.
 
 - **Geen account, geen server.** Typesetter gebruikt je eigen iCloud Drive (map `iCloud Drive/Typesetter`).
   Je "login" is dus gewoon de Apple ID waarmee je Mac in iCloud is ingelogd.
-- **Font Book blijft je fontprogramma.** Typesetter werkt op de achtergrond, in de menubalk.
-- **Veilig.** Een verwijderd of vervangen font staat 30 dagen in de prullenbak van Typesetter (**Instellingen → Prullenbak**), en bovendien in de Prullenmand van de Finder.
+- **Eén venster voor alles.** Open Typesetter (Dock, Launchpad, Spotlight) voor je bibliotheek, teams, instellingen
+  en prullenbak. Sluit je het venster, dan blijft Typesetter in de menubalk draaien en gaat de sync door.
+- **De menubalk voor snelle dingen**: zien of alles gesynct is, een font zoeken, fonts toevoegen, iets delen met je
+  team, een klant of collectie snel als zip exporteren, en **Open Typesetter**.
+- **Veilig.** Een verwijderd of vervangen font staat 30 dagen in de prullenbak van Typesetter (**Prullenbak** onderaan de zijbalk), en bovendien in de Prullenmand van de Finder.
 
 > Status: **versie 3**: persoonlijke sync tussen je eigen Macs, je Font Book-collecties, de modus "hoofd-Mac" en een of meer teambibliotheken. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
 
 ## Bibliotheek: alle fonts op je Mac
 
-Met de knop naast **Sync nu** open je een eigen venster met **alle** fonts die op deze Mac actief zijn: je eigen
-fonts, teamfonts, systeemfonts van Apple, Adobe Fonts en de rest.
+Het venster van Typesetter toont **alle** fonts die op deze Mac actief zijn: je eigen fonts, teamfonts, systeemfonts
+van Apple, Adobe Fonts en de rest. Bovenin zie je of alles gesynct is; de knop met de pijlen synct meteen.
+In de zijbalk staan ook je **teams** (klanten beheren, fonts delen, team verlaten), **Instellingen** en de
+**Prullenbak**. Rechtsklik op een familie om te exporteren, te delen met een team of *niet syncen* aan te zetten;
+dat kan ook in het paneel rechts als je een font aanklikt.
 
 - Links kies je de bron (Alle, Mijn fonts, Team, Systeem, Adobe Fonts, Overig), een klant of een collectie.
 - Bovenin zoek je op naam, familie of klant, filter je op soort (schreefloos, schreef, monospace, script, display,
@@ -79,15 +85,16 @@ Terug naar samenvoegen: **Instellingen → Sync-modus → Samenvoegen…**. Font
 
 ## Exporteren
 
-Wil je fonts naar iemand sturen? Klik onder **Fonts** of **Team** in de regel van een font of familie op het
-deel-knopje (↑) en kies **Exporteer…** (naar een map) of **Exporteer als zip…**. Rechtsklikken kan ook.
-Een collectie exporteer je onder **Instellingen → Collecties**.
+Wil je fonts naar iemand sturen? Rechtsklik in het venster op een familie, of klik op een font en gebruik het
+deel-knopje (↑) in het paneel rechts, en kies **Exporteer…** (naar een map) of **Exporteer als zip…**.
+Een collectie exporteer je onder **Instellingen → Collecties**; een klant of collectie als zip kan ook snel via de
+menubalk (**Snel exporteren**).
 
 In de lijst staat de naam van elk font in dat font zelf, zodat je ziet hoe het eruitziet. Heeft een font niet alle
 letters van zijn naam (bijvoorbeeld een symboolfont), dan zie je de gewone letter. Uitzetten kan onder
 **Instellingen → Namen tonen in het font zelf**.
 
-Met het knopje met de twee poppetjes deel je een font of familie met een team, of haal je hem eruit.
+Met het knopje met de twee poppetjes (in het paneel rechts) deel je een familie met een team, of haal je hem eruit.
 
 Je krijgt de originele bestanden met hun eigen namen. Een familie of collectie komt in een map met die naam.
 Systeemfonts van macOS (bijvoorbeeld in de collectie "Modern") gaan niet mee; Typesetter zegt welke zijn overgeslagen.
@@ -99,24 +106,24 @@ Een teambibliotheek is een gedeelde map in iCloud Drive. Fonts die erin staan, k
 
 **Een team maken**
 
-1. Kies in Typesetter onder **Team** de optie **Kies teammap…**, maak een nieuwe map (bijvoorbeeld `iCloud Drive/Typesetter/Studio`) en geef het team een naam.
+1. Kies in de zijbalk van Typesetter **Team toevoegen** en dan **Kies teammap…**, maak een nieuwe map (bijvoorbeeld `iCloud Drive/Typesetter/Studio`) en geef het team een naam.
    Elke submap van de Typesetter-map kan, behalve `Fonts` en `Devices`.
 2. Deel die map in de Finder: rechtsklik → **Deel**. Nodig je collega's uit en kies of ze mogen wijzigen of alleen kijken.
 
-**Lid worden:** accepteer de uitnodiging, installeer Typesetter en kies onder **Team** dezelfde map.
+**Lid worden:** accepteer de uitnodiging, installeer Typesetter en kies via **Team toevoegen** dezelfde map.
 
-**Meer teams:** kies onder **Team** in het menu (•••) **Nog een team toevoegen…**. Met de knoppen bovenin wissel je tussen je teams.
+**Meer teams:** kies in de zijbalk **Nog een team**. Elk team staat in de zijbalk onder **Teams**.
 
-**Fonts delen:** klik op het vak onder **Team** en kies fonts (of sleep ze erin), of gebruik onder **Fonts** het knopje met de
-twee poppetjes bij een font of familie en kies **Deel met …**.
+**Fonts delen:** klik op het vak op de pagina van het team en kies fonts (of sleep ze erin), rechtsklik op een familie
+en kies **Deel met …**, of gebruik **Delen met je team…** in de menubalk.
 
 **Klantmappen:** zet de fonts van een klant bij elkaar in een map.
 
-- Maak een klant via **Team → ··· → Nieuwe klant…**, of kies bij het delen onder **Fonts** **Deel met … → Nieuwe klant…**.
+- Maak een klant via **Team → ··· → Nieuwe klant…**, of kies bij het delen **Deel met … → Nieuwe klant…**.
 - Fonts toevoegen aan een klant: **··· bij de klant → Voeg fonts toe…**. Bij een nieuwe klant opent dat venster
   meteen. Slepen op een klantmap kan ook, als het Typesetter-venster open blijft.
 - Met het mapje in een fontregel zet je een font of familie bij een (andere) klant, of haal je hem uit de klantmap.
-- Zoek op klantnaam: je ziet dan alle fonts van die klant. Onder **Fonts** kun je ook op klantnaam zoeken.
+- Zoek op klantnaam: je ziet dan alle fonts van die klant. In de bibliotheek kun je ook op klantnaam zoeken.
 - Per klant kun je in één keer exporteren, syncen aan of uit zetten (alleen op jouw Mac), hernoemen, of de klant uit het
   team halen.
 - Klantmappen bestaan alleen in Typesetter: in de iCloud-map staan de fonts gewoon in `Fonts/`. Een nieuwe klant
@@ -189,7 +196,7 @@ Het icoon verschijnt rechtsboven in de menubalk. Doe dit op elke Mac.
 
 1. macOS vraagt of Typesetter bij je bestanden in iCloud Drive mag. Klik op **Sta toe**.
 2. Je krijgt een melding-verzoek. Sta het toe als je meldingen wilt.
-3. Het venster *Eerste sync* laat zien wat er gaat gebeuren. Wil je bepaalde fonts niet syncen, bijvoorbeeld trialversies? Zet ze dan eerst uit in het menubalk-menu onder **Fonts**. Klik daarna op **Start sync**.
+3. Het venster *Eerste sync* laat zien wat er gaat gebeuren. Wil je bepaalde fonts niet syncen, bijvoorbeeld trialversies? Zet ze dan eerst op *niet syncen* in het venster van Typesetter (rechtsklik op de familie). Klik daarna op **Start sync**.
 
 Typesetter zet zichzelf aan bij het inloggen. Dat kun je uitzetten onder **Instellingen**.
 
@@ -226,7 +233,7 @@ Sources/TypesetterCore/   alle sync-logica (zonder AppKit/SwiftUI, volledig gete
   Resolver.swift          de regels: welke versie wint
   LibraryStore.swift      de iCloud-map
   SyncEngine.swift        één sync-ronde
-Sources/Typesetter/       de menubalk-app (SwiftUI)
+Sources/Typesetter/       de app: venster en menubalk (SwiftUI)
 Tests/TypesetterCoreTests/
 scripts/build-app.sh      bouwt en ondertekent Typesetter.app
 ```

@@ -643,6 +643,60 @@ struct KIconMenu<Content: View>: View {
     }
 }
 
+/// Een lijstregel (pictogram, titel, uitleg) die een Kinsmen-menu opent, of meteen iets doet.
+struct KActionRow<Content: View>: View {
+    let systemImage: String
+    let title: String
+    var detail: String?
+    var action: (() -> Void)?
+    @ViewBuilder let menu: () -> Content
+    @State private var hovering = false
+    @State private var open = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button {
+            if let action { action() } else { open.toggle() }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(KColor.ink)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(KColor.raise))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).kText(.bodyMedium).lineLimit(1)
+                    if let detail { Text(detail).kText(.caption, KColor.inkMuted).lineLimit(1) }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: action == nil ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(KColor.inkMuted)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(hovering || open ? KColor.hover : .clear))
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.45)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 && isEnabled }
+        .popover(isPresented: $open, arrowEdge: .trailing) {
+            VStack(alignment: .leading, spacing: 0) { menu() }
+                .padding(6)
+                .frame(minWidth: 220, maxWidth: 300, alignment: .leading)
+                .environment(\.kMenuDismiss, { open = false })
+                .presentationBackground(KColor.card)
+        }
+    }
+}
+
+extension KActionRow where Content == EmptyView {
+    init(systemImage: String, title: String, detail: String? = nil, action: @escaping () -> Void) {
+        self.init(systemImage: systemImage, title: title, detail: detail, action: action) { EmptyView() }
+    }
+}
+
 /// Knop om een familie open of dicht te klappen.
 struct KDisclosureButton: View {
     @Binding var isExpanded: Bool

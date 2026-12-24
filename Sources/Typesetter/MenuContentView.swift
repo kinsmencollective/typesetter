@@ -3,39 +3,32 @@ import AppKit
 import SwiftUI
 import TypesetterCore
 
+/// Het kleine venster in de menubalk: voor snelle dingen. Al het andere staat in het grote venster.
 struct MenuContentView: View {
-    enum Tab: Hashable { case fonts, team, settings }
-
     @EnvironmentObject private var coordinator: SyncCoordinator
-    @State private var tab: Tab = .fonts
+    @EnvironmentObject private var updater: Updater
+    @ObservedObject private var catalog = LibraryWindow.shared.catalog
+    @State private var search = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            UpdateBanner()
-            banner
-            KSegmented(selection: $tab, options: [
-                (.fonts, L10n.t("Fonts", "Fonts")),
-                (.team, L10n.t("Team", "Team")),
-                (.settings, L10n.t("Instellingen", "Settings")),
-            ])
-
-            switch tab {
-            case .fonts: FontsTab()
-            case .team: TeamTab()
-            case .settings: SettingsTab()
+            SyncBanners()
+            KSearchField(placeholder: L10n.t("Zoek een font", "Find a font"), text: $search)
+            if search.isEmpty {
+                overview
+                actions
+            } else {
+                results
             }
+            footer
         }
         .padding(16)
-        .frame(width: 400, height: 560)
+        .frame(width: 360)
         .background(KColor.page)
         .tint(KColor.ink)
         .onAppear {
-            switch coordinator.initialTab {
-            case "team": tab = .team
-            case "settings": tab = .settings
-            default: break
-            }
+            if catalog.fonts.isEmpty && !catalog.loading { catalog.reload() }
         }
     }
 
@@ -43,82 +36,196 @@ struct MenuContentView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 1) {
                 Text("Typesetter").kText(.heading)
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    Text(statusText)
-                        .kText(.small, KColor.inkMuted)
-                        .lineLimit(2)
+                    Text(coordinator.statusText)
+                        .kText(.small, coordinator.statusIsBad ? KColor.dangerInk : KColor.inkMuted)
+                        .lineLimit(1)
                 }
             }
-            Spacer()
-            Button {
-                LibraryWindow.shared.show(coordinator: coordinator)
-            } label: {
-                Image(systemName: "rectangle.split.3x1")
-            }
-            .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
-            .help(L10n.t("Open de bibliotheek met alle fonts op deze Mac", "Open the library with all fonts on this Mac"))
+            Spacer(minLength: 8)
             if coordinator.phase == .syncing {
                 ProgressView().controlSize(.small).frame(width: 32, height: 32)
             } else {
-                Button {
-                    coordinator.syncNow(manual: true)
-                } label: {
-                    Label(L10n.t("Sync nu", "Sync now"), systemImage: "arrow.triangle.2.circlepath")
+                Button { coordinator.syncNow(manual: true) } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
                 }
-                .buttonStyle(.kinsmen(.outline, .sm))
+                .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
                 .disabled(coordinator.phase == .noICloud)
+                .help(L10n.t("Sync nu", "Sync now"))
             }
         }
     }
 
-    private var statusText: String {
-        switch coordinator.phase {
-        case .starting: return L10n.t("Bezig met opstarten…", "Starting…")
-        case .noICloud: return L10n.t("iCloud Drive staat niet aan op deze Mac", "iCloud Drive is off on this Mac")
-        case .awaitingFirstSync: return L10n.t("Wacht op je akkoord voor de eerste sync", "Waiting for you to approve the first sync")
-        case .syncing: return L10n.t("Bezig met syncen…", "Syncing…")
-        case .failed: return L10n.t("Er ging iets mis", "Something went wrong")
-        case .idle:
-            if coordinator.paused { return L10n.t("Gepauzeerd", "Paused") }
-            guard let last = coordinator.lastSync else { return L10n.t("Klaar", "Ready") }
-            var text = L10n.t("Gesynct \(L10n.relative(last))", "Synced \(L10n.relative(last))")
-            if let waiting = coordinator.report?.waiting, !waiting.isEmpty {
-                text += L10n.t(" · \(L10n.fonts(waiting.count)) onderweg", " · \(L10n.fonts(waiting.count)) on the way")
-            }
-            return text
+    // MARK: Overzicht
+
+    private var overview: some View {
+        HStack(spacing: 8) {
+            tile(L10n.t("Mijn fonts", "My fonts"), coordinator.localFonts.count) { $0.scope = .source(.mine) }
+            tile(L10n.t("Uitgezet", "Turned off"), coordinator.localFonts.filter(\.disabled).count) { $0.scope = .disabled }
+            tile(L10n.t("Problemen", "Problems"), catalog.issues.count, warning: !catalog.issues.isEmpty) { $0.scope = .problems }
         }
     }
 
-    // MARK: Meldingen bovenin
-
-    @ViewBuilder
-    private var banner: some View {
-        if coordinator.phase == .noICloud {
-            KCallout(tone: .warning, systemImage: "icloud.slash",
-                     text: L10n.t("Zet iCloud Drive aan in Systeeminstellingen → [je naam] → iCloud. Typesetter bewaart je bibliotheek daar.",
-                                  "Turn on iCloud Drive in System Settings → [your name] → iCloud. Typesetter keeps your library there.")) {
-                Button(L10n.t("Opnieuw proberen", "Try again")) { coordinator.retryStart() }
-                    .buttonStyle(.kinsmen(.outline, .sm))
+    private func tile(_ title: String, _ count: Int, warning: Bool = false, _ scope: @escaping (inout CatalogFilter) -> Void) -> some View {
+        Button {
+            var filter = CatalogFilter()
+            scope(&filter)
+            open(.filter(filter))
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(count.formatted()).font(KFont.display(20, weight: 600)).monospacedDigit()
+                    .foregroundStyle(warning ? KColor.warningInk : KColor.ink)
+                Text(title).kText(.caption, KColor.inkMuted).lineLimit(1)
             }
-        } else if coordinator.phase == .awaitingFirstSync {
-            KCallout(systemImage: "checklist",
-                     text: L10n.t("Bekijk eerst wat de eerste sync op deze Mac gaat doen.",
-                                  "First, review what the first sync will do on this Mac.")) {
-                Button(L10n.t("Bekijk overzicht", "Review")) { coordinator.showFirstSyncOverview() }
-                    .buttonStyle(.kinsmen(.primary, .sm))
-            }
-        } else if case .failed(let text) = coordinator.phase {
-            KCallout(tone: .danger, systemImage: "exclamationmark.triangle", text: text)
-        } else if let message = coordinator.message {
-            KCallout(systemImage: "info.circle", text: message) {
-                Button(L10n.t("OK", "OK")) { coordinator.dismissMessage() }
-                    .buttonStyle(.kinsmen(.outline, .sm))
-            }
-        } else if let problems = coordinator.report?.problems, !problems.isEmpty {
-            ProblemsCallout(problems: problems)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(warning ? KColor.warningSoft : KColor.card))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(warning ? .clear : KColor.line, lineWidth: 1))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help(L10n.t("Open in Typesetter", "Open in Typesetter"))
+    }
+
+    // MARK: Snelle acties
+
+    private var actions: some View {
+        let writable = coordinator.teams.filter { $0.available && $0.canWrite }
+        let collections = coordinator.exportableCollections.filter { !$0.keys.isEmpty }
+        let clients = coordinator.quickExportClients
+        return KCard(padding: 4) {
+            KActionRow(systemImage: "plus", title: L10n.t("Fonts toevoegen…", "Add fonts…"),
+                       detail: L10n.t("Installeren op deze Mac en syncen", "Install on this Mac and sync")) {
+                coordinator.installFonts()
+            }
+            .disabled(coordinator.phase == .noICloud)
+            if !writable.isEmpty {
+                KActionRow(systemImage: "person.2", title: L10n.t("Delen met je team…", "Share with your team…"),
+                           detail: L10n.t("Kies fonts voor een team of klant", "Choose fonts for a team or client")) {
+                    ForEach(Array(writable.enumerated()), id: \.element.id) { index, team in
+                        if index > 0 { KMenuDivider() }
+                        KMenuSection(team.name) {
+                            KMenuButton(L10n.t("Zonder klant", "No client")) { coordinator.addFonts(to: team, client: nil) }
+                            ForEach(coordinator.clientNames(in: team), id: \.self) { client in
+                                KMenuButton(L10n.t("Bij \(client)", "Under \(client)")) { coordinator.addFonts(to: team, client: client) }
+                            }
+                        }
+                    }
+                }
+            }
+            KActionRow(systemImage: "square.and.arrow.up", title: L10n.t("Snel exporteren", "Quick export"),
+                       detail: L10n.t("Een klant of collectie als zip", "A client or collection as a zip")) {
+                if clients.isEmpty && collections.isEmpty {
+                    KMenuNote(L10n.t("Nog geen klanten of collecties met eigen fonts.", "No clients or collections with your own fonts yet."))
+                }
+                if !clients.isEmpty {
+                    KMenuSection(L10n.t("Klanten", "Clients")) {
+                        ForEach(clients, id: \.name) { client in
+                            KMenuButton(client.name) { coordinator.export(client.keys, name: client.name, asZip: true) }
+                        }
+                    }
+                }
+                if !clients.isEmpty && !collections.isEmpty { KMenuDivider() }
+                if !collections.isEmpty {
+                    KMenuSection(L10n.t("Collecties", "Collections")) {
+                        ForEach(collections, id: \.name) { collection in
+                            KMenuButton(collection.name) { coordinator.exportCollection(collection.name, asZip: true) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Zoeken
+
+    private var results: some View {
+        let families = CatalogFamily.group(catalog.fonts.filter {
+            $0.family.localizedCaseInsensitiveContains(search) || $0.displayName.localizedCaseInsensitiveContains(search)
+                || ($0.client?.localizedCaseInsensitiveContains(search) ?? false)
+        })
+        return Group {
+            if catalog.fonts.isEmpty {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.t("Fonts inlezen…", "Reading fonts…")).kText(.small, KColor.inkMuted)
+                }
+                .frame(maxWidth: .infinity, minHeight: 60)
+            } else if families.isEmpty {
+                Text(L10n.t("Niets gevonden", "Nothing found")).kText(.small, KColor.inkMuted)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+            } else {
+                KCard(padding: 4) {
+                    ForEach(families.prefix(6)) { family in
+                        MenuSearchResult(family: family) { open(.family(family.name)) }
+                    }
+                    if families.count > 6 {
+                        Button(L10n.t("Alle \(families.count) resultaten", "All \(families.count) results")) {
+                            var filter = CatalogFilter()
+                            filter.search = search
+                            open(.filter(filter))
+                        }
+                        .buttonStyle(.kinsmen(.ghost, .sm))
+                        .padding(4)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Voet
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Button {
+                open(nil)
+            } label: {
+                Label(L10n.t("Open Typesetter", "Open Typesetter"), systemImage: "macwindow")
+            }
+            .buttonStyle(.kinsmen(.primary, .sm))
+            Spacer()
+            Button(L10n.t("Stop", "Quit")) { NSApplication.shared.terminate(nil) }
+                .buttonStyle(.kinsmen(.ghost, .sm))
+                .help(L10n.t("Stop Typesetter (de sync stopt dan ook)", "Quit Typesetter (syncing stops too)"))
+        }
+        .padding(.top, 2)
+    }
+
+    private func open(_ request: LibraryRequest?) {
+        LibraryWindow.shared.show(coordinator: coordinator, updater: updater)
+        if let request { catalog.request = request }
+    }
+}
+
+/// Zoekresultaat in de menubalk: de naam in het font zelf.
+struct MenuSearchResult: View {
+    let family: CatalogFamily
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                SpecimenText(text: family.name, font: family.representative, size: 17)
+                Spacer(minLength: 8)
+                Text(family.fonts.count == 1 ? SourcePill.title(family.representative.source)
+                     : L10n.t("\(family.fonts.count) stijlen", "\(family.fonts.count) styles"))
+                    .kText(.caption, KColor.inkMuted)
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 40)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hovering ? KColor.hover : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }
 
@@ -159,201 +266,6 @@ struct ProblemsCallout: View {
     }
 }
 
-// MARK: - Fonts
-
-struct FontsTab: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    @State private var search = ""
-    @State private var expanded: Set<String> = []
-
-    private var groups: [FontFamilyGroup] {
-        let all = coordinator.localFonts
-        guard !search.isEmpty else { return FontFamilyGroup.group(all) }
-        return FontFamilyGroup.group(all.filter {
-            $0.displayName.localizedCaseInsensitiveContains(search) || $0.family.localizedCaseInsensitiveContains(search)
-                || ($0.client?.localizedCaseInsensitiveContains(search) ?? false)
-        })
-    }
-
-    var body: some View {
-        let groups = self.groups
-        VStack(alignment: .leading, spacing: 10) {
-            KSearchField(placeholder: L10n.t("Zoeken", "Search"), text: $search)
-
-            Text(countsText)
-                .kText(.caption, KColor.inkMuted)
-                .padding(.horizontal, 4)
-
-            if coordinator.isFollower, !coordinator.localOnlyFonts.isEmpty, search.isEmpty {
-                let count = coordinator.localOnlyFonts.count
-                let primary = coordinator.mode?.primaryName ?? L10n.t("de hoofd-Mac", "the main Mac")
-                KCallout(tone: .warning, systemImage: "laptopcomputer",
-                         text: L10n.t("\(L10n.fonts(count)) alleen op deze Mac, niet op \(primary).",
-                                      "\(L10n.fonts(count)) only on this Mac, not on \(primary).")) {
-                    Button(L10n.t("Opschonen…", "Clean up…")) { coordinator.removeLocalOnlyFonts() }
-                        .buttonStyle(.kinsmen(.outline, .sm))
-                }
-            }
-
-            if groups.isEmpty, coordinator.report == nil, coordinator.preview == nil {
-                // De eerste ronde na het opstarten loopt nog.
-                VStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text(L10n.t("Typesetter vergelijkt je fonts met je andere Macs…", "Typesetter is comparing your fonts with your other Macs…"))
-                        .kText(.small, KColor.inkMuted)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if groups.isEmpty {
-                KEmptyState(systemImage: "textformat",
-                            title: search.isEmpty ? L10n.t("Nog geen fonts", "No fonts yet") : L10n.t("Niets gevonden", "Nothing found"),
-                            text: search.isEmpty ? L10n.t("Installeer fonts met Font Book; Typesetter neemt ze vanzelf mee.",
-                                                          "Install fonts with Font Book; Typesetter picks them up automatically.") : "")
-            } else {
-                KCard(padding: 4) {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(groups) { group in
-                                if group.fonts.count == 1, let only = group.fonts.first {
-                                    FontRow(font: only)
-                                } else {
-                                    FamilyRow(group: group, isExpanded: isExpanded(group.name))
-                                    if isExpanded(group.name).wrappedValue {
-                                        ForEach(group.fonts) { font in
-                                            FontRow(font: font, inFamily: true)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .scrollIndicators(.automatic)
-                }
-                .frame(maxHeight: .infinity)
-            }
-        }
-        .onAppear { expanded = coordinator.initiallyExpandedFamilies }
-    }
-
-    /// Tijdens zoeken staan alle gevonden families open.
-    private func isExpanded(_ family: String) -> Binding<Bool> {
-        Binding(get: { !search.isEmpty || expanded.contains(family) },
-                set: { open in
-                    if open { expanded.insert(family) } else { expanded.remove(family) }
-                })
-    }
-
-    private var countsText: String {
-        let fonts = coordinator.localFonts
-        let families = Set(fonts.map(\.family)).count
-        let familyText = families == 1 ? L10n.t("1 familie", "1 family") : L10n.t("\(families) families", "\(families) families")
-        var text = L10n.t("Op deze Mac: \(L10n.fonts(fonts.count)) in \(familyText)",
-                          "On this Mac: \(L10n.fonts(fonts.count)) in \(familyText)")
-        if let report = coordinator.report {
-            text += L10n.t(" · Bibliotheek: \(L10n.fonts(report.libraryCount))", " · Library: \(L10n.fonts(report.libraryCount))")
-        }
-        return text
-    }
-}
-
-/// Kopregel van een familie, met één schakelaar voor alle stijlen.
-struct FamilyRow: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    let group: FontFamilyGroup
-    @Binding var isExpanded: Bool
-
-    var body: some View {
-        HStack(spacing: 6) {
-            KDisclosureButton(isExpanded: $isExpanded)
-            VStack(alignment: .leading, spacing: 1) {
-                FontTitle(text: group.name, font: FontPreview.representative(of: group.fonts), fallback: .bodyMedium)
-                Text(details)
-                    .kText(.caption, KColor.inkMuted)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            RowActions(keys: group.fonts.map(\.key), name: group.name,
-                       inTeams: group.fonts.dropFirst().reduce(Set(group.fonts.first?.teamIDs ?? [])) { $0.intersection($1.teamIDs) })
-            // Aan zolang er nog een stijl gesynct wordt; omzetten geldt voor de hele familie.
-            KSwitch(isOn: Binding(get: { group.syncedCount > 0 },
-                                  set: { coordinator.setExcluded(group.fonts.map(\.key), !$0) }))
-                .help(L10n.t("Hele familie syncen of niet", "Sync the whole family or not"))
-        }
-        .kRow()
-        .opacity(group.syncedCount == 0 ? 0.6 : 1)
-        .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { isExpanded.toggle() } }
-        .contextMenu {
-            ExportMenuItems(keys: group.fonts.map(\.key), name: group.name)
-            KMenuDivider()
-            TeamMenuItems(keys: group.fonts.map(\.key),
-                          inTeams: group.fonts.dropFirst().reduce(Set(group.fonts.first?.teamIDs ?? [])) { $0.intersection($1.teamIDs) },
-                          displayName: group.name)
-        }
-    }
-
-    private var details: String {
-        let count = group.fonts.count
-        var text = L10n.t("\(count) stijlen", "\(count) styles")
-        let excluded = count - group.syncedCount
-        if excluded == count {
-            text += L10n.t(" · niet syncen", " · not synced")
-        } else if excluded > 0 {
-            text += L10n.t(" · \(excluded) niet syncen", " · \(excluded) not synced")
-        }
-        let localOnly = group.fonts.filter(\.localOnly).count
-        if localOnly == count {
-            text += L10n.t(" · alleen lokaal", " · this Mac only")
-        } else if localOnly > 0 {
-            text += L10n.t(" · \(localOnly) alleen lokaal", " · \(localOnly) this Mac only")
-        }
-        let teamIDs = Set(group.fonts.flatMap(\.teamIDs))
-        for id in teamIDs.sorted() { text += " · " + coordinator.teamName(id) }
-        return text
-    }
-}
-
-struct FontRow: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    let font: FontSummary
-    /// Binnen een uitgeklapte familie: de familienaam niet nog eens herhalen.
-    var inFamily = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                FontTitle(text: font.displayName, font: font, fallback: inFamily ? .body : .bodyMedium)
-                Text(details)
-                    .kText(.caption, KColor.inkMuted)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            RowActions(keys: [font.key], name: font.displayName, inTeams: Set(font.teamIDs))
-            KSwitch(isOn: Binding(get: { !font.excluded }, set: { coordinator.setExcluded(font.key, !$0) }))
-                .help(font.excluded ? L10n.t("Niet syncen: blijft alleen op deze Mac", "Don't sync: stays on this Mac only")
-                                    : L10n.t("Wordt gesynct", "Syncing"))
-        }
-        .padding(.leading, inFamily ? 40 : 26)
-        .kRow()
-        .opacity(font.excluded ? 0.6 : 1)
-        .contextMenu {
-            ExportMenuItems(keys: [font.key], name: font.displayName)
-            KMenuDivider()
-            TeamMenuItems(keys: [font.key], inTeams: Set(font.teamIDs), displayName: font.displayName)
-        }
-    }
-
-    private var details: String {
-        var parts: [String] = inFamily ? [] : [font.family]
-        if !font.versionString.isEmpty { parts.append(font.versionString) }
-        if font.excluded { parts.append(L10n.t("niet syncen", "not synced")) }
-        if font.disabled { parts.append(L10n.t("uitgezet", "turned off")) }
-        if font.localOnly { parts.append(L10n.t("alleen lokaal", "this Mac only")) }
-        parts += font.teamIDs.map { coordinator.teamName($0) }
-        if let client = font.client { parts.append(client) }
-        return parts.joined(separator: " · ")
-    }
-}
-
 /// Menu-items: exporteren naar een map of als zip (in het knopje en bij rechtsklikken).
 struct ExportMenuItems: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
@@ -363,27 +275,6 @@ struct ExportMenuItems: View {
     var body: some View {
         KMenuButton(L10n.t("Exporteer…", "Export…")) { coordinator.export(keys, name: name, asZip: false) }
         KMenuButton(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.export(keys, name: name, asZip: true) }
-    }
-}
-
-/// Knopjes in een font- of familieregel: exporteren, en delen met of weghalen uit een team.
-struct RowActions: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    let keys: [String]
-    let name: String
-    let inTeams: Set<String>
-
-    var body: some View {
-        HStack(spacing: 0) {
-            KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
-                ExportMenuItems(keys: keys, name: name)
-            }
-            if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
-                KIconMenu(systemImage: inTeams.isEmpty ? "person.2" : "person.2.fill", help: L10n.t("Team", "Team")) {
-                    TeamMenuItems(keys: keys, inTeams: inTeams, displayName: name)
-                }
-            }
-        }
     }
 }
 
@@ -581,119 +472,79 @@ struct SyncModeView: View {
                           "Your other Macs get exactly this Mac's fonts and collections.")
         }
         if coordinator.isFollower {
-            return L10n.t("Wat je hier weggooit komt terug. Wat je hier extra installeert blijft staan als 'alleen lokaal'; ruim dat op in het tabblad Fonts.",
-                          "Anything you delete here comes back. Anything extra you install here stays as 'this Mac only'; clean it up in the Fonts tab.")
+            return L10n.t("Wat je hier weggooit komt terug. Wat je hier extra installeert blijft staan als 'alleen lokaal'; dat ruim je op met de melding bovenin het venster.",
+                          "Anything you delete here comes back. Anything extra you install here stays as 'this Mac only'; clean it up from the notice at the top of the window.")
         }
         return L10n.t("Alle Macs delen alles: wat je op de ene Mac installeert of weggooit, gebeurt ook op de andere.",
                       "All Macs share everything: what you install or delete on one Mac also happens on the others.")
     }
 }
 
+/// De instellingen (in het grote venster, onder Instellingen).
 struct SettingsTab: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
-    @State private var showTrash = false
     @AppStorage("showFontPreviews") private var showPreviews = true
 
     var body: some View {
-        if showTrash {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Button {
-                        showTrash = false
-                    } label: {
-                        Label(L10n.t("Instellingen", "Settings"), systemImage: "chevron.left")
-                    }
-                    .buttonStyle(.kinsmen(.ghost, .sm))
-                    Spacer()
-                }
-                Text(L10n.t("Prullenbak", "Trash")).kText(.heading).padding(.horizontal, 4)
-                TrashTab()
+        VStack(alignment: .leading, spacing: 8) {
+            KSubheading(L10n.t("Sync", "Sync")).padding(.top, 8)
+            KCard(padding: 4) {
+                settingRow(L10n.t("Sync pauzeren", "Pause syncing"), isOn: $coordinator.paused)
+                divider
+                settingRow(L10n.t("Starten bij inloggen", "Launch at login"),
+                           detail: L10n.t("Typesetter start dan in de menubalk; het venster blijft dicht.",
+                                          "Typesetter then starts in the menu bar; the window stays closed."),
+                           isOn: Binding(get: { coordinator.launchAtLogin }, set: { coordinator.setLaunchAtLogin($0) }))
+                    .disabled(!LoginItem.isAvailable)
+                divider
+                settingRow(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
+                           isOn: $coordinator.notificationsEnabled)
+                divider
+                settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
+                           detail: collectionsDetail, isOn: $coordinator.syncCollections)
+                divider
+                settingRow(L10n.t("Namen tonen in het font zelf", "Show names in the font itself"),
+                           isOn: $showPreviews)
             }
-        } else {
-            settings
-        }
-    }
 
-    private var settings: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                KSubheading(L10n.t("Sync", "Sync"))
-                KCard(padding: 4) {
-                    settingRow(L10n.t("Sync pauzeren", "Pause syncing"), isOn: $coordinator.paused)
+            KSubheading(L10n.t("Collecties", "Collections")).padding(.top, 8)
+            CollectionsCard()
+
+            KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 8)
+            KCard { SyncModeView() }
+
+            KSubheading(L10n.t("Updates", "Updates")).padding(.top, 8)
+            UpdatesCard()
+
+            KSubheading(L10n.t("Deze Mac", "This Mac")).padding(.top, 8)
+            KCard(padding: 4) {
+                infoRow(L10n.t("Naam", "Name"), coordinator.deviceName)
+                if let names = coordinator.report?.deviceNames, !names.isEmpty {
                     divider
-                    settingRow(L10n.t("Starten bij inloggen", "Launch at login"),
-                               isOn: Binding(get: { coordinator.launchAtLogin }, set: { coordinator.setLaunchAtLogin($0) }))
-                        .disabled(!LoginItem.isAvailable)
-                    divider
-                    settingRow(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
-                               isOn: $coordinator.notificationsEnabled)
-                    divider
-                    settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
-                               detail: collectionsDetail, isOn: $coordinator.syncCollections)
-                    divider
-                    settingRow(L10n.t("Namen tonen in het font zelf", "Show names in the font itself"),
-                               isOn: $showPreviews)
+                    infoRow(L10n.t("Macs", "Macs"), names.joined(separator: ", "))
                 }
-
-                KSubheading(L10n.t("Collecties", "Collections")).padding(.top, 8)
-                CollectionsCard()
-
-                KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 8)
-                KCard { SyncModeView() }
-
-                KSubheading(L10n.t("Updates", "Updates")).padding(.top, 8)
-                UpdatesCard()
-
-                KSubheading(L10n.t("Deze Mac", "This Mac")).padding(.top, 8)
-                KCard(padding: 4) {
-                    infoRow(L10n.t("Naam", "Name"), coordinator.deviceName)
-                    if let names = coordinator.report?.deviceNames, !names.isEmpty {
-                        divider
-                        infoRow(L10n.t("Macs", "Macs"), names.joined(separator: ", "))
-                    }
-                    divider
-                    buttonRow(L10n.t("Bibliotheek", "Library")) { coordinator.revealLibrary() }
-                    divider
-                    buttonRow(L10n.t("Logboek", "Log")) { coordinator.revealLog() }
-                }
-
-                KSubheading(L10n.t("Prullenbak", "Trash")).padding(.top, 8)
-                KCard(padding: 4) {
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(L10n.t("Verwijderde en vervangen fonts", "Removed and replaced fonts")).kText(.body)
-                            Text(coordinator.trash.isEmpty ? L10n.t("leeg", "empty")
-                                 : L10n.t("\(L10n.fonts(coordinator.trash.count)), 30 dagen terug te zetten",
-                                          "\(L10n.fonts(coordinator.trash.count)), restorable for 30 days"))
-                                .kText(.caption, KColor.inkMuted)
-                        }
-                        Spacer(minLength: 8)
-                        Button(L10n.t("Open", "Open")) { showTrash = true }
-                            .buttonStyle(.kinsmen(.outline, .sm))
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 44)
-                }
-
-                if !LoginItem.isAvailable {
-                    Text(L10n.t("Starten bij inloggen en meldingen werken alleen als Typesetter als app is gebouwd (scripts/build-app.sh).",
-                                "Launch at login and notifications only work when Typesetter is built as an app (scripts/build-app.sh)."))
-                        .kText(.caption, KColor.inkMuted)
-                        .padding(.horizontal, 4)
-                }
-
-                HStack {
-                    Text(appVersion).kText(.caption, KColor.inkMuted)
-                    Spacer()
-                    Button(L10n.t("Stop Typesetter", "Quit Typesetter")) { NSApplication.shared.terminate(nil) }
-                        .buttonStyle(.kinsmen(.outline, .sm))
-                }
-                .padding(.horizontal, 4)
-                .padding(.top, 8)
+                divider
+                buttonRow(L10n.t("Bibliotheek", "Library")) { coordinator.revealLibrary() }
+                divider
+                buttonRow(L10n.t("Logboek", "Log")) { coordinator.revealLog() }
             }
+
+            if !LoginItem.isAvailable {
+                Text(L10n.t("Starten bij inloggen en meldingen werken alleen als Typesetter als app is gebouwd (scripts/build-app.sh).",
+                            "Launch at login and notifications only work when Typesetter is built as an app (scripts/build-app.sh)."))
+                    .kText(.caption, KColor.inkMuted)
+                    .padding(.horizontal, 4)
+            }
+
+            HStack {
+                Text(appVersion).kText(.caption, KColor.inkMuted)
+                Spacer()
+                Button(L10n.t("Stop Typesetter", "Quit Typesetter")) { NSApplication.shared.terminate(nil) }
+                    .buttonStyle(.kinsmen(.outline, .sm))
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 8)
         }
-        .scrollIndicators(.automatic)
-        .frame(maxHeight: .infinity)
     }
 
     private var divider: some View {

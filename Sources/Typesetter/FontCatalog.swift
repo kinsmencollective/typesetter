@@ -4,6 +4,13 @@ import CoreText
 import Foundation
 import TypesetterCore
 
+/// Wat de menubalk in het grote venster wil laten zien.
+enum LibraryRequest: Equatable {
+    case family(String)
+    case filter(CatalogFilter)
+    case page(AppPage)
+}
+
 /// Alle actieve fonts op deze Mac, via CoreText: eigen fonts, systeemfonts, Adobe Fonts en de rest.
 @MainActor
 final class FontCatalog: ObservableObject {
@@ -31,6 +38,8 @@ final class FontCatalog: ObservableObject {
     private var registered: Set<String> = []
     /// Net aan- of uitgezet, nog niet verwerkt door de sync: sleutel → aan.
     @Published private(set) var pending: [String: Bool] = [:]
+    /// Vanuit de menubalk: open dit in het grote venster.
+    @Published var request: LibraryRequest?
     /// Melding na aan- of uitzetten (bijvoorbeeld een fout).
     @Published var message: String?
 
