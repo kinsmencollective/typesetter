@@ -427,6 +427,16 @@ struct LibraryView: View {
     }
 }
 
+extension View {
+    /// Scrollt alleen als de inhoud niet past; anders bovenaan.
+    func scrollOnOverflow() -> some View {
+        ViewThatFits(in: .vertical) {
+            self.frame(maxHeight: .infinity, alignment: .top)
+            ScrollView(.vertical, showsIndicators: false) { self }
+        }
+    }
+}
+
 // MARK: - Rand: kop, voet, zijbalk
 
 struct LibraryHeader: View {
@@ -1138,7 +1148,7 @@ struct GlyphView: View {
                         .padding(12)
                 }
             }
-            .frame(height: 220)
+            .frame(minHeight: 110, idealHeight: 220, maxHeight: 220)
             if let glyph {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(CharacterSections.name(glyph)).kText(.bodyMedium).fixedSize(horizontal: false, vertical: true)
@@ -1156,9 +1166,10 @@ struct GlyphView: View {
                 }
                 .buttonStyle(.kinsmen(.outline, .sm))
             }
-            Spacer(minLength: 0)
         }
         .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .scrollOnOverflow()
     }
 
     private func display(_ scalar: Unicode.Scalar) -> String {
