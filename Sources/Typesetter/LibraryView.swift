@@ -59,14 +59,16 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
 
     func show(coordinator: SyncCoordinator) {
         if window == nil {
-            let host = NSHostingController(rootView: LibraryView()
+            let host = NSHostingView(rootView: LibraryView()
                 .environmentObject(coordinator)
                 .environmentObject(catalog))
-            // De inhoud bepaalt niet hoe groot het venster is: dat doe jij.
+            // De inhoud bepaalt niet hoe groot het venster is: dat doe jij (ook niet bij Alle tekens of Vergelijken).
             host.sizingOptions = []
-            let w = NSWindow(contentViewController: host)
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                             backing: .buffered, defer: false)
+            w.contentView = host
             w.title = "Typesetter"
-            w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
             w.backgroundColor = KChrome.nsBackground
