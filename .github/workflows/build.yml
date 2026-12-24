@@ -74,6 +74,11 @@ jobs:
           sleep 8
           screencapture -x menu-demo.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_EXPORT_MENU=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-export-app.log 2>&1 &
+          PID=$!
+          sleep 9
+          screencapture -x menu-export-demo.png
+          kill $PID || true
           TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=team build/Typesetter.app/Contents/MacOS/Typesetter > demo-team-app.log 2>&1 &
           PID=$!
           sleep 8

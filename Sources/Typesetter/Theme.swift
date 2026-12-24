@@ -649,6 +649,8 @@ struct KActionRow<Content: View>: View {
     let title: String
     var detail: String?
     var action: (() -> Void)?
+    /// Alleen voor schermafbeeldingen in de automatische test: het menu opent vanzelf.
+    var startOpen = false
     @ViewBuilder let menu: () -> Content
     @State private var hovering = false
     @State private var open = false
@@ -681,6 +683,9 @@ struct KActionRow<Content: View>: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 && isEnabled }
+        .onAppear {
+            if startOpen { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { open = true } }
+        }
         .popover(isPresented: $open, arrowEdge: .trailing) {
             VStack(alignment: .leading, spacing: 0) { menu() }
                 .padding(6)
@@ -692,8 +697,9 @@ struct KActionRow<Content: View>: View {
 }
 
 extension KActionRow where Content == EmptyView {
-    init(systemImage: String, title: String, detail: String? = nil, action: @escaping () -> Void) {
-        self.init(systemImage: systemImage, title: title, detail: detail, action: action) { EmptyView() }
+    /// Zonder menu: meteen iets doen. (Eigen label, zodat een menu nooit per ongeluk als actie wordt gelezen.)
+    init(systemImage: String, title: String, detail: String? = nil, perform: @escaping () -> Void) {
+        self.init(systemImage: systemImage, title: title, detail: detail, action: perform) { EmptyView() }
     }
 }
 

@@ -102,13 +102,12 @@ struct MenuContentView: View {
         let clients = coordinator.quickExportClients
         return KCard(padding: 4) {
             KActionRow(systemImage: "plus", title: L10n.t("Fonts toevoegen…", "Add fonts…"),
-                       detail: L10n.t("Installeren op deze Mac en syncen", "Install on this Mac and sync")) {
-                coordinator.installFonts()
-            }
+                       detail: L10n.t("Installeren op deze Mac en syncen", "Install on this Mac and sync"),
+                       perform: { coordinator.installFonts() })
             .disabled(coordinator.phase == .noICloud)
             if !writable.isEmpty {
                 KActionRow(systemImage: "person.2", title: L10n.t("Delen met je team…", "Share with your team…"),
-                           detail: L10n.t("Kies fonts voor een team of klant", "Choose fonts for a team or client")) {
+                           detail: L10n.t("Kies fonts voor een team of klant", "Choose fonts for a team or client"), action: nil) {
                     ForEach(Array(writable.enumerated()), id: \.element.id) { index, team in
                         if index > 0 { KMenuDivider() }
                         KMenuSection(team.name) {
@@ -121,7 +120,8 @@ struct MenuContentView: View {
                 }
             }
             KActionRow(systemImage: "square.and.arrow.up", title: L10n.t("Snel exporteren", "Quick export"),
-                       detail: L10n.t("Een klant of collectie als zip", "A client or collection as a zip")) {
+                       detail: L10n.t("Een klant of collectie als zip", "A client or collection as a zip"), action: nil,
+                       startOpen: ProcessInfo.processInfo.environment["TYPESETTER_DEMO_EXPORT_MENU"] == "1") {
                 if clients.isEmpty && collections.isEmpty {
                     KMenuNote(L10n.t("Nog geen klanten of collecties met eigen fonts.", "No clients or collections with your own fonts yet."))
                 }
