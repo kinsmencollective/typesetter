@@ -1,0 +1,231 @@
+# Het eigenlijke werk: testen, bouwen, schermafbeeldingen, release en logboeken, op de Mac die build.yml kiest.
+name: Mac
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: Soort Mac van GitHub
+        type: string
+        required: true
+    outputs:
+      started:
+        description: "true zodra een Mac de bouw heeft opgepakt"
+        value: ${{ jobs.build.outputs.started }}
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps:
+      - name: Opgepakt
+        id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          echo "Mac van GitHub: ${{ inputs.runner }} ($(uname -m))" | tee toolchain.log
+          xcodebuild -version | tee -a toolchain.log
+          swift --version 2>&1 | tee -a toolchain.log
+
+      - name: Test
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          scripts/build-app.sh 2>&1 | tee build.log
+          lipo -archs build/Typesetter.app/Contents/MacOS/Typesetter | tee -a build.log
+          ls -la build/Typesetter.app/Contents/Resources/AppIcon.icns | tee -a build.log
+          codesign --verify --verbose build/Typesetter.app 2>&1 | tee -a build.log
+
+      - name: Smoke test
+        run: |
+          set -o pipefail
+          # Start de app een paar seconden: crasht hij meteen, dan faalt deze stap.
+          build/Typesetter.app/Contents/MacOS/Typesetter > smoke.log 2>&1 &
+          PID=$!
+          sleep 8
+          if kill -0 $PID 2>/dev/null; then
+            echo "draait na 8 seconden: ok" | tee -a smoke.log
+            kill $PID
+          else
+            wait $PID; echo "gestopt met code $?" | tee -a smoke.log
+            exit 1
+          fi
+
+      - name: End-to-end test
+        run: |
+          set -o pipefail
+          scripts/ci-e2e.sh "$PWD" 2>&1 | tee e2e.log
+
+      - name: Openen zoals vanuit de Finder
+        if: always()
+        continue-on-error: true
+        run: |
+          # Start de app met open (zoals een dubbelklik), met de Finder vooraan: het grote venster moet vooraan staan.
+          swiftc -O -o "$RUNNER_TEMP/windowcheck" scripts/windowcheck.swift
+          check() {
+            for _ in $(seq 1 15); do "$RUNNER_TEMP/windowcheck" >> open-check.log && { echo "✓ $1" | tee -a open-check.log; return 0; }; sleep 1; done
+            echo "✗ $1" | tee -a open-check.log; return 1
+          }
+          open "$HOME"; sleep 2
+          open "$PWD/build/Typesetter.app"
+          OK=0
+          check "eerste keer openen: venster vooraan" || OK=1
+          screencapture -x open-first.png
+          pkill -x Typesetter || true; sleep 3
+          open "$HOME"; sleep 2
+          open "$PWD/build/Typesetter.app"
+          check "na stoppen opnieuw openen: venster vooraan" || OK=1
+          screencapture -x open-again.png
+          pkill -x Typesetter || true; sleep 3
+          # Venster dicht (rode knopje), Typesetter blijft in de menubalk; dan nog eens openen.
+          open --env TYPESETTER_TEST_CLOSE_AFTER=5 "$PWD/build/Typesetter.app"
+          sleep 9
+          "$RUNNER_TEMP/windowcheck" | tee -a open-check.log || echo "(venster is dicht, zoals bedoeld)" | tee -a open-check.log
+          pgrep -x Typesetter >/dev/null && echo "✓ draait nog in de menubalk" | tee -a open-check.log || { echo "✗ gestopt na sluiten venster" | tee -a open-check.log; OK=1; }
+          open "$HOME"; sleep 2
+          open "$PWD/build/Typesetter.app"
+          check "venster gesloten, app weer geopend: venster vooraan" || OK=1
+          screencapture -x open-reopen.png
+          pkill -x Typesetter || true
+          exit $OK
+
+      - name: Screenshot
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf "$HOME/Library/Application Support/Typesetter"
+          cp "$(find /System/Library/Fonts/Supplemental -name '*.ttf' -size -300k | head -1)" "$HOME/Library/Fonts/Screenshot-Test.ttf"
+          build/Typesetter.app/Contents/MacOS/Typesetter > screenshot-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x first-sync.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x menu-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_EXPORT_MENU=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-export-app.log 2>&1 &
+          PID=$!
+          sleep 9
+          screencapture -x menu-export-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=team build/Typesetter.app/Contents/MacOS/Typesetter > demo-team-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x team-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=team TYPESETTER_DEMO_MENU=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-menu-app.log 2>&1 &
+          PID=$!
+          sleep 9
+          screencapture -x team-menu-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_SELECT=Didot TYPESETTER_LIBRARY_COMPARE="Didot,Futura" build/Typesetter.app/Contents/MacOS/Typesetter > demo-library-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=compare TYPESETTER_LIBRARY_COMPARE="Didot,Futura,Baskerville,Avenir Next,Menlo" build/Typesetter.app/Contents/MacOS/Typesetter > demo-compare-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-compare.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=glyphs TYPESETTER_LIBRARY_SELECT=Baskerville build/Typesetter.app/Contents/MacOS/Typesetter > demo-glyphs-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-glyphs.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=problems TYPESETTER_LIBRARY_DEMO_PROBLEMS=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-problems-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-problems.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=disabled TYPESETTER_LIBRARY_DEMO_DISABLED=1 TYPESETTER_LIBRARY_SELECT="Brand Sans" build/Typesetter.app/Contents/MacOS/Typesetter > demo-disabled-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-disabled.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_SELECT=Didot TYPESETTER_LIBRARY_COMPARE="Didot,Futura,Menlo" build/Typesetter.app/Contents/MacOS/Typesetter > demo-dark-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-dark.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=glyphs TYPESETTER_LIBRARY_SELECT=Baskerville build/Typesetter.app/Contents/MacOS/Typesetter > demo-glyphs-dark-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-glyphs-dark.png
+          kill $PID || true
+          cp "$HOME/Library/Logs/Typesetter.log" library-app.log || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_FOLLOWER=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-follower-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x follower-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=settings TYPESETTER_DEMO_FOLLOWER=1 TYPESETTER_DEMO_UPDATE=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-settings-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x settings-demo.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=settings TYPESETTER_DEMO_TWO_COLUMNS=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-settings2-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x settings-columns.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=disabled TYPESETTER_LIBRARY_DEMO_DISABLED=1 TYPESETTER_LIBRARY_SELECT="Brand Sans" TYPESETTER_DEMO_PANEL_SCROLL=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-panel-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-panel.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=disabled TYPESETTER_LIBRARY_DEMO_DISABLED=1 TYPESETTER_LIBRARY_SELECT="Brand Sans" build/Typesetter.app/Contents/MacOS/Typesetter > demo-panel-dark-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-panel-dark.png
+          kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_DEMO_DARK=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-dark-app.log 2>&1 &
+          PID=$!
+          sleep 8
+          screencapture -x dark-demo.png
+          kill $PID || true
+          # Het app-icoon in de Finder.
+          osascript -e 'tell application "Finder" to activate' -e 'tell application "Finder" to open (POSIX file "'"$PWD"'/build" as alias)' -e 'tell application "Finder" to set current view of front window to icon view' -e 'tell application "Finder" to set icon size of icon view options of front window to 128' || open build
+          sleep 4
+          screencapture -x app-icon.png
+
+      - name: Publish release
+        # Alleen vanaf main; een wip-branch bouwt en test alleen.
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+          TAG="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+          (cd build && ditto -c -k --keepParent Typesetter.app "Typesetter-${VERSION}.zip")
+          gh release create "$TAG" "build/Typesetter-${VERSION}.zip" \
+            --title "Typesetter ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Download het zip-bestand, pak het uit en sleep Typesetter naar Programma's. Zie de README voor de eerste keer openen." \
+            --target "$GITHUB_SHA" --latest | tee release.log
+
+      - name: Save logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          cp ./*.log ./*.png "$RUNNER_TEMP/logs/" 2>/dev/null || true
+          cd "$RUNNER_TEMP/logs"
+          printf 'commit: %s\nrun: %s\nstatus: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$STATUS" > status.txt
+          git init -q
+          printf 'branch: %s\n' "$GITHUB_REF_NAME" >> status.txt
+          git checkout -q -b ci-logs
+          git add -A
+          git -c user.name="Typesetter CI" -c user.email="ci@users.noreply.github.com" commit -qm "Logs van build ${GITHUB_RUN_NUMBER} (${STATUS})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
