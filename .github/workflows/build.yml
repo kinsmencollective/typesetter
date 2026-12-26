@@ -25,7 +25,9 @@ jobs:
 
   intel:
     needs: apple
-    if: ${{ failure() && needs.apple.outputs.started != 'true' }}
+    # Een bouw die geen Mac kreeg, heet bij GitHub "cancelled"; een bouw die jij of een nieuwere push stopt ook,
+    # maar dan is de hele run gestopt (cancelled()). Alleen als de Apple-bouw nooit begonnen is.
+    if: ${{ !cancelled() && needs.apple.result != 'success' && needs.apple.outputs.started != 'true' }}
     uses: ./.github/workflows/mac.yml
     with:
       runner: macos-15-intel
