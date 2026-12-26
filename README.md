@@ -44,6 +44,9 @@ kopje; Typesetter onthoudt dat.
   Adobe Fonts en /Library/Fonts), kapotte bestanden en verouderde Type 1-fonts, met uitleg per soort. Extra
   exemplaren in je eigen Fonts-map ruim je met één klik op: ze gaan naar de Prullenmand, het exemplaar met de
   hoogste versie blijft staan, en je andere Mac merkt er niets van.
+- **Google Fonts** (in de zijbalk onder *Ontdekken*): zoek in alle Google Fonts, met een voorbeeld in het font zelf
+  en je eigen voorbeeldtekst, en voeg een familie met één klik toe. Die komt in je Fonts-map en gaat mee naar je
+  andere Mac. De lijst zet GitHub elke week klaar in typesetter-releases (`google-fonts.json`).
 - Het venster volgt het hoofdscherm van het Kinsmen-designsysteem: een donker frame met de zijbalk, en de pagina op
   een afgerond paneel. Onderaan de zijbalk kies je licht, donker of zoals macOS. Maak je het venster kleiner, dan
   toont de zijbalk alleen pictogrammen en schuift het paneel van een font over de lijst. De ontwerpregels staan in

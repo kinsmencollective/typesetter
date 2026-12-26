@@ -290,23 +290,38 @@ struct GoogleFontsPage: View {
                 .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
                 .fixedSize()
             }
-            HStack(spacing: 12) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        KChip(title: L10n.t("Alle soorten", "All kinds"), isOn: category == nil) { category = nil }
-                        ForEach(GoogleCategory.allCases, id: \.self) { value in
-                            KChip(title: value.title, isOn: category == value) { category = value }
-                        }
-                    }
+            // Soorten en volgorde naast elkaar; past dat niet, dan onder elkaar.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    chips
+                    Spacer(minLength: 12)
+                    sortSwitch
                 }
-                KSegmented(selection: $sort, options: [
-                    (.popular, L10n.t("Populair", "Popular")),
-                    (.newest, L10n.t("Nieuw", "New")),
-                    (.name, "A–Z"),
-                ], height: 34)
-                .frame(width: 240)
+                VStack(alignment: .leading, spacing: 10) {
+                    chips
+                    sortSwitch
+                }
             }
         }
+    }
+
+    private var chips: some View {
+        HStack(spacing: 6) {
+            KChip(title: L10n.t("Alle soorten", "All kinds"), isOn: category == nil) { category = nil }
+            ForEach(GoogleCategory.allCases, id: \.self) { value in
+                KChip(title: value.title, isOn: category == value) { category = value }
+            }
+        }
+        .fixedSize()
+    }
+
+    private var sortSwitch: some View {
+        KSegmented(selection: $sort, options: [
+            (.popular, L10n.t("Populair", "Popular")),
+            (.newest, L10n.t("Nieuw", "New")),
+            (.name, "A–Z"),
+        ], height: 34)
+        .frame(width: 240)
     }
 
     @ViewBuilder
