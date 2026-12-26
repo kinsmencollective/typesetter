@@ -209,6 +209,15 @@ jobs:
           sleep 16
           screencapture -x google-sample-dark.png
           kill $PID || true
+          # De echte lijst (alle Google Fonts): hoe lang tot de voorbeelden in beeld er staan?
+          TYPESETTER_DEMO=1 TYPESETTER_GOOGLE_REAL=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=google build/Typesetter.app/Contents/MacOS/Typesetter > demo-google-real-app.log 2>&1 &
+          PID=$!
+          sleep 6
+          screencapture -x google-real-6s.png
+          sleep 6
+          screencapture -x google-real-12s.png
+          ps -o %cpu=,rss= -p $PID | tee google-real-cpu.log
+          kill $PID || true
           # Een echte familie toevoegen: daarna staat Lobster in ~/Library/Fonts en toont de pagina "Op je Mac".
           TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=google TYPESETTER_DEMO_GOOGLE_ADD=Lobster build/Typesetter.app/Contents/MacOS/Typesetter > demo-google-add-app.log 2>&1 &
           PID=$!

@@ -33,7 +33,11 @@ final class GoogleFontsStore: ObservableObject {
         URLCache.shared = URLCache(memoryCapacity: 32 << 20, diskCapacity: 256 << 20)
     }
 
-    private var isDemo: Bool { ProcessInfo.processInfo.environment["TYPESETTER_DEMO"] == "1" }
+    /// Demo-lijst voor de automatische test, behalve als die de echte lijst wil (`TYPESETTER_GOOGLE_REAL`).
+    private var isDemo: Bool {
+        let env = ProcessInfo.processInfo.environment
+        return env["TYPESETTER_DEMO"] == "1" && env["TYPESETTER_GOOGLE_REAL"] != "1"
+    }
 
     /// Leest de lijst: eerst wat er al is, en is die ouder dan een dag (of `force`) dan ook de nieuwste van GitHub.
     func load(force: Bool = false) async {
