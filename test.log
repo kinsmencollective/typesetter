@@ -1,0 +1,384 @@
+Building for debugging...
+[0/12] Write sources
+[0/12] /Users/runner/work/typesetter/typesetter/.build/arm64-apple-macosx/debug/TypesetterPackageTests.derived/runner.swift
+[2/12] Write sources
+[5/12] Write Typesetter-entitlement.plist
+[6/12] Write swift-version--79AA4F9932D1E87A.txt
+[8/20] Emitting module TypesetterCore
+[9/23] Compiling TypesetterCore Models.swift
+[10/23] Compiling TypesetterCore Resolver.swift
+[11/23] Compiling TypesetterCore SyncEngine.swift
+[12/23] Compiling TypesetterCore Catalog.swift
+[13/23] Compiling TypesetterCore Export.swift
+[14/23] Compiling TypesetterCore FontParser.swift
+[15/23] Compiling TypesetterCore FontScanner.swift
+[16/23] Compiling TypesetterCore GoogleFonts.swift
+[17/23] Compiling TypesetterCore Hashing.swift
+[18/23] Compiling TypesetterCore LibraryStore.swift
+[19/43] Compiling TypesetterCoreTests CatalogTests.swift
+[20/43] Compiling TypesetterCoreTests ClientTests.swift
+[21/43] Compiling TypesetterCoreTests ExportTests.swift
+[22/43] Emitting module TypesetterCoreTests
+[23/43] Compiling TypesetterCoreTests GoogleFontsTests.swift
+[24/43] Compiling TypesetterCoreTests ModeAndCollectionTests.swift
+[25/43] Compiling TypesetterCoreTests ParserTests.swift
+[26/46] Compiling TypesetterCoreTests SyncEngineTests.swift
+[27/46] Compiling TypesetterCoreTests TeamTests.swift
+[28/46] Compiling TypesetterCoreTests TestFont.swift
+[29/48] Compiling TypesetterPackageTests runner.swift
+[30/48] Emitting module TypesetterPackageTests
+[30/48] Write Objects.LinkFileList
+[31/48] Linking TypesetterPackageTests
+[36/48] Compiling Typesetter FontCatalog.swift
+[37/48] Compiling Typesetter FontCollections.swift
+[38/48] Compiling Typesetter FontPreview.swift
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+102 | 
+103 |     private nonisolated static let previewGate = DownloadGate(limit: 8)
+104 |     private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+    |             `- warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+105 |         let cache = NSCache<NSString, DescriptorBox>()
+106 |         cache.countLimit = 600
+
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+11 | 
+12 | API_AVAILABLE(macos(10.6), ios(4.0), watchos(2.0), tvos(9.0))
+13 | @interface NSCache <KeyType, ObjectType> : NSObject
+   |            `- note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+14 | 
+15 | @property (copy) NSString *name;
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+102 | 
+103 |     private nonisolated static let previewGate = DownloadGate(limit: 8)
+104 |     private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+    |             `- warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+105 |         let cache = NSCache<NSString, DescriptorBox>()
+106 |         cache.countLimit = 600
+
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+11 | 
+12 | API_AVAILABLE(macos(10.6), ios(4.0), watchos(2.0), tvos(9.0))
+13 | @interface NSCache <KeyType, ObjectType> : NSObject
+   |            `- note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+14 | 
+15 | @property (copy) NSString *name;
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+102 | 
+103 |     private nonisolated static let previewGate = DownloadGate(limit: 8)
+104 |     private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+    |             `- warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+105 |         let cache = NSCache<NSString, DescriptorBox>()
+106 |         cache.countLimit = 600
+
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+11 | 
+12 | API_AVAILABLE(macos(10.6), ios(4.0), watchos(2.0), tvos(9.0))
+13 | @interface NSCache <KeyType, ObjectType> : NSObject
+   |            `- note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+14 | 
+15 | @property (copy) NSString *name;
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+102 | 
+103 |     private nonisolated static let previewGate = DownloadGate(limit: 8)
+104 |     private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+    |             `- warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+105 |         let cache = NSCache<NSString, DescriptorBox>()
+106 |         cache.countLimit = 600
+
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+11 | 
+12 | API_AVAILABLE(macos(10.6), ios(4.0), watchos(2.0), tvos(9.0))
+13 | @interface NSCache <KeyType, ObjectType> : NSObject
+   |            `- note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+14 | 
+15 | @property (copy) NSString *name;
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+102 | 
+103 |     private nonisolated static let previewGate = DownloadGate(limit: 8)
+104 |     private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+    |             `- warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+105 |         let cache = NSCache<NSString, DescriptorBox>()
+106 |         cache.countLimit = 600
+
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+11 | 
+12 | API_AVAILABLE(macos(10.6), ios(4.0), watchos(2.0), tvos(9.0))
+13 | @interface NSCache <KeyType, ObjectType> : NSObject
+   |            `- note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+14 | 
+15 | @property (copy) NSString *name;
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+102 | 
+103 |     private nonisolated static let previewGate = DownloadGate(limit: 8)
+104 |     private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+    |             `- warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+105 |         let cache = NSCache<NSString, DescriptorBox>()
+106 |         cache.countLimit = 600
+
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+11 | 
+12 | API_AVAILABLE(macos(10.6), ios(4.0), watchos(2.0), tvos(9.0))
+13 | @interface NSCache <KeyType, ObjectType> : NSObject
+   |            `- note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+14 | 
+15 | @property (copy) NSString *name;
+[45/48] Emitting module Typesetter
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+102 | 
+103 |     private nonisolated static let previewGate = DownloadGate(limit: 8)
+104 |     private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+    |             `- warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+105 |         let cache = NSCache<NSString, DescriptorBox>()
+106 |         cache.countLimit = 600
+
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+11 | 
+12 | API_AVAILABLE(macos(10.6), ios(4.0), watchos(2.0), tvos(9.0))
+13 | @interface NSCache <KeyType, ObjectType> : NSObject
+   |            `- note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+14 | 
+15 | @property (copy) NSString *name;
+[46/54] Compiling Typesetter Support.swift
+[47/54] Compiling Typesetter SyncCoordinator.swift
+[48/54] Compiling Typesetter TeamTab.swift
+[49/54] Compiling Typesetter Theme.swift
+[50/54] Compiling Typesetter TypesetterApp.swift
+[51/54] Compiling Typesetter Updater.swift
+[51/54] Write Objects.LinkFileList
+[52/54] Linking Typesetter
+[53/54] Applying Typesetter
+Build complete! (35.68s)
+Test Suite 'All tests' started at 2026-12-26 19:47:59.878.
+Test Suite 'TypesetterPackageTests.xctest' started at 2026-12-26 19:47:59.879.
+Test Suite 'CatalogTests' started at 2026-12-26 19:47:59.879.
+Test Case '-[TypesetterCoreTests.CatalogTests testFilters]' started.
+Test Case '-[TypesetterCoreTests.CatalogTests testFilters]' passed (0.004 seconds).
+Test Case '-[TypesetterCoreTests.CatalogTests testGroupingOrdersStylesAndPicksRegular]' started.
+Test Case '-[TypesetterCoreTests.CatalogTests testGroupingOrdersStylesAndPicksRegular]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.CatalogTests testKind]' started.
+Test Case '-[TypesetterCoreTests.CatalogTests testKind]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.CatalogTests testSourceFromPath]' started.
+Test Case '-[TypesetterCoreTests.CatalogTests testSourceFromPath]' passed (0.000 seconds).
+Test Suite 'CatalogTests' passed at 2026-12-26 19:47:59.883.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'ClientTests' started at 2026-12-26 19:47:59.883.
+Test Case '-[TypesetterCoreTests.ClientTests testChoosingTeamFolderAgain]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testChoosingTeamFolderAgain]' passed (0.039 seconds).
+Test Case '-[TypesetterCoreTests.ClientTests testClientTravelsWithTheTeam]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testClientTravelsWithTheTeam]' passed (0.017 seconds).
+Test Case '-[TypesetterCoreTests.ClientTests testDroppedFilesGoToClient]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testDroppedFilesGoToClient]' passed (0.024 seconds).
+Test Case '-[TypesetterCoreTests.ClientTests testGroupingAndSearch]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testGroupingAndSearch]' passed (0.011 seconds).
+Test Case '-[TypesetterCoreTests.ClientTests testMovingRenamingAndClearingClient]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testMovingRenamingAndClearingClient]' passed (0.062 seconds).
+Test Case '-[TypesetterCoreTests.ClientTests testNewVersionKeepsItsClient]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testNewVersionKeepsItsClient]' passed (0.060 seconds).
+Test Case '-[TypesetterCoreTests.ClientTests testOldManifestWithoutClientStillLoads]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testOldManifestWithoutClientStillLoads]' passed (0.007 seconds).
+Test Case '-[TypesetterCoreTests.ClientTests testRenamedTeamFolderIsFoundAutomatically]' started.
+Test Case '-[TypesetterCoreTests.ClientTests testRenamedTeamFolderIsFoundAutomatically]' passed (0.035 seconds).
+Test Suite 'ClientTests' passed at 2026-12-26 19:48:00.140.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.256 (0.257) seconds
+Test Suite 'CompareAndCharacterTests' started at 2026-12-26 19:48:00.140.
+Test Case '-[TypesetterCoreTests.CompareAndCharacterTests testCharacterSections]' started.
+Test Case '-[TypesetterCoreTests.CompareAndCharacterTests testCharacterSections]' passed (0.004 seconds).
+Test Case '-[TypesetterCoreTests.CompareAndCharacterTests testCompareList]' started.
+Test Case '-[TypesetterCoreTests.CompareAndCharacterTests testCompareList]' passed (0.000 seconds).
+Test Suite 'CompareAndCharacterTests' passed at 2026-12-26 19:48:00.145.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+Test Suite 'DisabledCatalogTests' started at 2026-12-26 19:48:00.145.
+Test Case '-[TypesetterCoreTests.DisabledCatalogTests testDisabledScopeAndManagedKeys]' started.
+Test Case '-[TypesetterCoreTests.DisabledCatalogTests testDisabledScopeAndManagedKeys]' passed (0.000 seconds).
+Test Suite 'DisabledCatalogTests' passed at 2026-12-26 19:48:00.145.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'ExportTests' started at 2026-12-26 19:48:00.145.
+Test Case '-[TypesetterCoreTests.ExportTests testCollectionMembersAreMatched]' started.
+Test Case '-[TypesetterCoreTests.ExportTests testCollectionMembersAreMatched]' passed (0.001 seconds).
+Test Case '-[TypesetterCoreTests.ExportTests testExcludedTeamFontIsExportedFromTheTeamLibrary]' started.
+Test Case '-[TypesetterCoreTests.ExportTests testExcludedTeamFontIsExportedFromTheTeamLibrary]' passed (0.021 seconds).
+Test Case '-[TypesetterCoreTests.ExportTests testExistingNamesGetANumber]' started.
+Test Case '-[TypesetterCoreTests.ExportTests testExistingNamesGetANumber]' passed (0.003 seconds).
+Test Case '-[TypesetterCoreTests.ExportTests testExportCopiesOriginalFilesWithTheirNames]' started.
+Test Case '-[TypesetterCoreTests.ExportTests testExportCopiesOriginalFilesWithTheirNames]' passed (0.003 seconds).
+Test Case '-[TypesetterCoreTests.ExportTests testReportListsSyncedCollections]' started.
+Test Case '-[TypesetterCoreTests.ExportTests testReportListsSyncedCollections]' passed (0.003 seconds).
+Test Case '-[TypesetterCoreTests.ExportTests testUnknownFontIsReportedMissing]' started.
+Test Case '-[TypesetterCoreTests.ExportTests testUnknownFontIsReportedMissing]' passed (0.001 seconds).
+Test Suite 'ExportTests' passed at 2026-12-26 19:48:00.177.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.032 (0.032) seconds
+Test Suite 'FamilyGroupTests' started at 2026-12-26 19:48:00.178.
+Test Case '-[TypesetterCoreTests.FamilyGroupTests testGroupsByFamilySortedByName]' started.
+Test Case '-[TypesetterCoreTests.FamilyGroupTests testGroupsByFamilySortedByName]' passed (0.000 seconds).
+Test Suite 'FamilyGroupTests' passed at 2026-12-26 19:48:00.178.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'FontIssueTests' started at 2026-12-26 19:48:00.178.
+Test Case '-[TypesetterCoreTests.FontIssueTests testFindsAndClassifiesProblems]' started.
+Test Case '-[TypesetterCoreTests.FontIssueTests testFindsAndClassifiesProblems]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.FontIssueTests testNoProblems]' started.
+Test Case '-[TypesetterCoreTests.FontIssueTests testNoProblems]' passed (0.000 seconds).
+Test Suite 'FontIssueTests' passed at 2026-12-26 19:48:00.178.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'GoogleFontsTests' started at 2026-12-26 19:48:00.178.
+Test Case '-[TypesetterCoreTests.GoogleFontsTests testDecodesShortKeysAndDefaults]' started.
+Test Case '-[TypesetterCoreTests.GoogleFontsTests testDecodesShortKeysAndDefaults]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.GoogleFontsTests testQuerySearchCategoryAndSort]' started.
+Test Case '-[TypesetterCoreTests.GoogleFontsTests testQuerySearchCategoryAndSort]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.GoogleFontsTests testStyleNamesAndFiles]' started.
+Test Case '-[TypesetterCoreTests.GoogleFontsTests testStyleNamesAndFiles]' passed (0.000 seconds).
+Test Suite 'GoogleFontsTests' passed at 2026-12-26 19:48:00.179.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'HashingTests' started at 2026-12-26 19:48:00.179.
+Test Case '-[TypesetterCoreTests.HashingTests testKnownVectors]' started.
+Test Case '-[TypesetterCoreTests.HashingTests testKnownVectors]' passed (0.001 seconds).
+Test Suite 'HashingTests' passed at 2026-12-26 19:48:00.180.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'ModeAndCollectionTests' started at 2026-12-26 19:48:00.180.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testBackToMergeSharesFollowerExtras]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testBackToMergeSharesFollowerExtras]' passed (0.019 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCleaningUpDoesNothingInMergeMode]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCleaningUpDoesNothingInMergeMode]' passed (0.005 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCleaningUpRemovesOnlyLocalOnlyFonts]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCleaningUpRemovesOnlyLocalOnlyFonts]' passed (0.029 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCollectionChangesAndDeletionSpread]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCollectionChangesAndDeletionSpread]' passed (0.012 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCollectionReachesOtherMac]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testCollectionReachesOtherMac]' passed (0.008 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testDryRunDoesNotWriteCollections]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testDryRunDoesNotWriteCollections]' passed (0.003 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFirstSyncOfNewMacFollowsPrimary]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFirstSyncOfNewMacFollowsPrimary]' passed (0.017 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerDeletionComesBackAndPrimaryDeletionSpreads]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerDeletionComesBackAndPrimaryDeletionSpreads]' passed (0.026 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerGetsWhatPrimaryHasButKeepsItsOwnExtras]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerGetsWhatPrimaryHasButKeepsItsOwnExtras]' passed (0.026 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerTakesPrimaryCollectionsAndKeepsItsOwn]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerTakesPrimaryCollectionsAndKeepsItsOwn]' passed (0.010 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerWithoutPrimaryDataChangesNothing]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testFollowerWithoutPrimaryDataChangesNothing]' passed (0.015 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testOldManifestWithoutModeOrCollectionsStillLoads]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testOldManifestWithoutModeOrCollectionsStillLoads]' passed (0.001 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testSameNamedCollectionsAreMergedOnFirstSync]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testSameNamedCollectionsAreMergedOnFirstSync]' passed (0.006 seconds).
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testUnreadableCollectionsAreNotSeenAsDeleted]' started.
+Test Case '-[TypesetterCoreTests.ModeAndCollectionTests testUnreadableCollectionsAreNotSeenAsDeleted]' passed (0.007 seconds).
+Test Suite 'ModeAndCollectionTests' passed at 2026-12-26 19:48:00.364.
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.183 (0.184) seconds
+Test Suite 'ParserTests' started at 2026-12-26 19:48:00.364.
+Test Case '-[TypesetterCoreTests.ParserTests testFallsBackToHeadRevision]' started.
+Test Case '-[TypesetterCoreTests.ParserTests testFallsBackToHeadRevision]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ParserTests testParsesCollection]' started.
+Test Case '-[TypesetterCoreTests.ParserTests testParsesCollection]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ParserTests testParsesRealFontsWhenAvailable]' started.
+Test Case '-[TypesetterCoreTests.ParserTests testParsesRealFontsWhenAvailable]' passed (1.263 seconds).
+Test Case '-[TypesetterCoreTests.ParserTests testParsesSingleFont]' started.
+Test Case '-[TypesetterCoreTests.ParserTests testParsesSingleFont]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ParserTests testRejectsNonFonts]' started.
+Test Case '-[TypesetterCoreTests.ParserTests testRejectsNonFonts]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ParserTests testSupportedExtensions]' started.
+Test Case '-[TypesetterCoreTests.ParserTests testSupportedExtensions]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ParserTests testVersionNumberParsing]' started.
+Test Case '-[TypesetterCoreTests.ParserTests testVersionNumberParsing]' passed (0.000 seconds).
+Test Suite 'ParserTests' passed at 2026-12-26 19:48:01.629.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 1.265 (1.265) seconds
+Test Suite 'ResolverTests' started at 2026-12-26 19:48:01.629.
+Test Case '-[TypesetterCoreTests.ResolverTests testDeletionBeatsOlderInstalls]' started.
+Test Case '-[TypesetterCoreTests.ResolverTests testDeletionBeatsOlderInstalls]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ResolverTests testHighestVersionWins]' started.
+Test Case '-[TypesetterCoreTests.ResolverTests testHighestVersionWins]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ResolverTests testReinstallAfterDeletionWins]' started.
+Test Case '-[TypesetterCoreTests.ResolverTests testReinstallAfterDeletionWins]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ResolverTests testStaleInstallIsIgnoredAfterDeletion]' started.
+Test Case '-[TypesetterCoreTests.ResolverTests testStaleInstallIsIgnoredAfterDeletion]' passed (0.000 seconds).
+Test Case '-[TypesetterCoreTests.ResolverTests testTieBreakIsDeterministic]' started.
+Test Case '-[TypesetterCoreTests.ResolverTests testTieBreakIsDeterministic]' passed (0.000 seconds).
+Test Suite 'ResolverTests' passed at 2026-12-26 19:48:01.630.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'SyncEngineTests' started at 2026-12-26 19:48:01.630.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testCollectionFilesSync]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testCollectionFilesSync]' passed (0.011 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDeletingElsewhereAlsoRemovesTheDisabledCopy]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDeletingElsewhereAlsoRemovesTheDisabledCopy]' passed (0.019 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDeletionReachesOtherMacAndCanBeRestored]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDeletionReachesOtherMacAndCanBeRestored]' passed (0.025 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDisabledFontCanBeExported]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDisabledFontCanBeExported]' passed (0.011 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDisabledTeamFontStaysATeamFont]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDisabledTeamFontStaysATeamFont]' passed (0.027 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDisablingKeepsFontEverywhereElseAndEnablingBringsItBack]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDisablingKeepsFontEverywhereElseAndEnablingBringsItBack]' passed (0.017 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDryRunChangesNothing]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDryRunChangesNothing]' passed (0.009 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDuplicateFilesAreAllRemoved]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDuplicateFilesAreAllRemoved]' passed (0.019 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDuplicateFilesAreReportedAndRemovedWithoutAffectingOtherMac]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testDuplicateFilesAreReportedAndRemovedWithoutAffectingOtherMac]' passed (0.012 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testEmptyFontsFolderIsNotPropagated]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testEmptyFontsFolderIsNotPropagated]' passed (0.019 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testExcludedFontStaysLocal]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testExcludedFontStaysLocal]' passed (0.019 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testFirstSyncRespectsEarlierDeletion]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testFirstSyncRespectsEarlierDeletion]' passed (0.010 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testFontsFromBothMacsAreMerged]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testFontsFromBothMacsAreMerged]' passed (0.011 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testFontsInSubfoldersAreFound]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testFontsInSubfoldersAreFound]' passed (0.010 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testInstallingOlderVersionByHandIsUndone]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testInstallingOlderVersionByHandIsUndone]' passed (0.015 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testManifestOnlyRewrittenWhenSomethingChanged]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testManifestOnlyRewrittenWhenSomethingChanged]' passed (0.006 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testMissingLibraryFileIsReuploaded]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testMissingLibraryFileIsReuploaded]' passed (0.012 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNameClashGetsSuffix]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNameClashGetsSuffix]' passed (0.012 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewerVersionArrivesWhenFontIsTurnedBackOn]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewerVersionArrivesWhenFontIsTurnedBackOn]' passed (0.020 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewerVersionInstalledLaterSpreads]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewerVersionInstalledLaterSpreads]' passed (0.014 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewestVersionWinsAndOldGoesToTrash]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewestVersionWinsAndOldGoesToTrash]' passed (0.010 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewFontReachesOtherMac]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testNewFontReachesOtherMac]' passed (0.008 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testOldFilesAreCleanedUpAfterRetention]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testOldFilesAreCleanedUpAfterRetention]' passed (0.007 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testThrowingAwayADisabledFontDeletesIt]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testThrowingAwayADisabledFontDeletesIt]' passed (0.012 seconds).
+Test Case '-[TypesetterCoreTests.SyncEngineTests testUnreadableFileIsNotTreatedAsDeleted]' started.
+Test Case '-[TypesetterCoreTests.SyncEngineTests testUnreadableFileIsNotTreatedAsDeleted]' passed (0.014 seconds).
+Test Suite 'SyncEngineTests' passed at 2026-12-26 19:48:01.980.
+	 Executed 25 tests, with 0 failures (0 unexpected) in 0.347 (0.350) seconds
+Test Suite 'TeamTests' started at 2026-12-26 19:48:01.980.
+Test Case '-[TypesetterCoreTests.TeamTests testDeletingTeamFontInFontBookBringsItBack]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testDeletingTeamFontInFontBookBringsItBack]' passed (0.019 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testExcludedTeamFontIsLeftAlone]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testExcludedTeamFontIsLeftAlone]' passed (0.012 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testJoiningRequiresTeamFolderOrName]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testJoiningRequiresTeamFolderOrName]' passed (0.005 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testLeavingTeamRemovesTeamOnlyFonts]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testLeavingTeamRemovesTeamOnlyFonts]' passed (0.021 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testNewerTeamVersionReplacesOlderPersonalVersion]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testNewerTeamVersionReplacesOlderPersonalVersion]' passed (0.021 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testOldStateFileWithoutTeamsStillLoads]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testOldStateFileWithoutTeamsStillLoads]' passed (0.005 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testReadOnlyMemberGetsFontsButCannotChangeTeam]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testReadOnlyMemberGetsFontsButCannotChangeTeam]' passed (0.018 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testRemovingFromTeamKeepsPersonalCopies]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testRemovingFromTeamKeepsPersonalCopies]' passed (0.039 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testSharedFontReachesMembersButStaysOutOfTheirPersonalLibrary]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testSharedFontReachesMembersButStaysOutOfTheirPersonalLibrary]' passed (0.026 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testSharingFilesByDragging]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testSharingFilesByDragging]' passed (0.021 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testTeamFolderInsidePersonalLibrary]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testTeamFolderInsidePersonalLibrary]' passed (0.022 seconds).
+Test Case '-[TypesetterCoreTests.TeamTests testUnavailableTeamDoesNotTurnTeamFontsPersonal]' started.
+Test Case '-[TypesetterCoreTests.TeamTests testUnavailableTeamDoesNotTurnTeamFontsPersonal]' passed (0.018 seconds).
+Test Suite 'TeamTests' passed at 2026-12-26 19:48:02.209.
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.228 (0.229) seconds
+Test Suite 'TypesetterPackageTests.xctest' passed at 2026-12-26 19:48:02.209.
+	 Executed 91 tests, with 0 failures (0 unexpected) in 2.323 (2.330) seconds
+Test Suite 'All tests' passed at 2026-12-26 19:48:02.209.
+	 Executed 91 tests, with 0 failures (0 unexpected) in 2.323 (2.331) seconds
+◇ Test run started.
+↳ Testing Library Version: 124.4
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests passed after 0.001 seconds.

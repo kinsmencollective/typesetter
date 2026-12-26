@@ -1,0 +1,121 @@
+▸ Bouwen…
+0%: Compute target dependency graph
+Building targets in dependency order
+Target dependency graph (2 targets)
+0%: Gather provisioning inputs
+0%: Create build description
+0%: Discovering version info for swiftc
+0%: Discovering version info for clang
+0%: Discovering version info for ld
+Build description signature: 95443e967ab37f93c1ce410a03feaaed
+
+Build description path: /Users/runner/work/typesetter/typesetter/.build/apple/Intermediates.noindex/XCBuildData/95443e967ab37f93c1ce410a03feaaed.xcbuilddata
+
+0%: Build stat cache for /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk
+0%: Create build directory $(TARGET_BUILD_DIR)
+0%: Create build directory $(OBJROOT)
+0%: Create build directory $(TARGET_BUILD_DIR)/Release
+0%: Create build directory $(OBJROOT)/EagerLinkingTBDs/Release
+0%: Create build directory $(TARGET_BUILD_DIR)/Release/PackageFrameworks
+0%: Write Typesetter.DependencyStaticMetadataFileList
+0%: Write Typesetter.DependencyMetadataFileList
+0%: Write Typesetter_const_extract_protocols.json (x86_64)
+0%: Write Typesetter.SwiftFileList (x86_64)
+0%: Write Typesetter.LinkFileList (x86_64)
+0%: Write Typesetter-OutputFileMap.json (x86_64)
+0%: Write Typesetter_const_extract_protocols.json (arm64)
+0%: Write Typesetter.SwiftFileList (arm64)
+0%: Write Typesetter.LinkFileList (arm64)
+0%: Write Typesetter-OutputFileMap.json (arm64)
+0%: Write TypesetterCore_Module.DependencyStaticMetadataFileList
+0%: Write TypesetterCore_Module.DependencyMetadataFileList
+0%: Write TypesetterCore.modulemap
+0%: Write TypesetterCore_Module_const_extract_protocols.json (x86_64)
+0%: Write TypesetterCore_Module.SwiftFileList (x86_64)
+0%: Write TypesetterCore_Module.SwiftConstValuesFileList
+0%: Write TypesetterCore_Module.LinkFileList (x86_64)
+0%: Write TypesetterCore_Module-OutputFileMap.json (x86_64)
+0%: Write TypesetterCore_Module_const_extract_protocols.json (arm64)
+0%: Write TypesetterCore_Module.SwiftFileList (arm64)
+0%: Write TypesetterCore_Module.SwiftConstValuesFileList
+0%: Write TypesetterCore_Module.LinkFileList (arm64)
+0%: Write TypesetterCore_Module-OutputFileMap.json (arm64)
+0%: Copy TypesetterCore.modulemap
+46%: Planning Swift module TypesetterCore (arm64)
+46%: Planning Swift module TypesetterCore (x86_64)
+47%: Compiling Catalog.swift, Export.swift, FontParser.swift, FontScanner.swift, GoogleFonts.swift, Hashing.swift, LibraryStore.swift, Models.swift, Resolver.swift, SyncEngine.swift
+47%: Compiling Catalog.swift, Export.swift, FontParser.swift, FontScanner.swift, GoogleFonts.swift, Hashing.swift, LibraryStore.swift, Models.swift, Resolver.swift, SyncEngine.swift
+47%: Compile TypesetterCore_Module (x86_64)
+47%: Compile TypesetterCore_Module (arm64)
+47%: Compile 10 Swift source files (arm64)
+47%: Compile 10 Swift source files (x86_64)
+51%: Discovering Swift tasks after 'Compiling Catalog.swift, Export.swift, FontParser.swift, FontScanner.swift, GoogleFonts.swift, Hashing.swift, LibraryStore.swift, Models.swift, Resolver.swift, SyncEngine.swift'
+51%: Unblock downstream dependents of TypesetterCore_Module (arm64)
+51%: Copy TypesetterCore.swiftmodule (arm64)
+51%: Copy TypesetterCore.swiftdoc (arm64)
+51%: Copy TypesetterCore.abi.json (arm64)
+51%: Copy TypesetterCore.swiftsourceinfo (arm64)
+59%: Discovering Swift tasks after 'Compiling Catalog.swift, Export.swift, FontParser.swift, FontScanner.swift, GoogleFonts.swift, Hashing.swift, LibraryStore.swift, Models.swift, Resolver.swift, SyncEngine.swift'
+59%: Unblock downstream dependents of TypesetterCore_Module (x86_64)
+59%: Merge Objective-C generated interface headers
+59%: Copy TypesetterCore.swiftmodule (x86_64)
+59%: Copy TypesetterCore.swiftdoc (x86_64)
+59%: Copy TypesetterCore.abi.json (x86_64)
+59%: Copy TypesetterCore.swiftsourceinfo (x86_64)
+59%: Link TypesetterCore_Module.o (x86_64)
+59%: Link TypesetterCore_Module.o (arm64)
+59%: Planning Swift module Typesetter (arm64)
+59%: Planning Swift module Typesetter (x86_64)
+59%: Compiling AppFrame.swift, AppPages.swift, FirstSyncView.swift, FontCatalog.swift, FontCollections.swift, FontPreview.swift, GoogleFontsPage.swift, L10n.swift, LibraryView.swift, MenuContentView.swift, NonMacStub.swift, ProblemsView.swift, Support.swift, SyncCoordinator.swift, TeamTab.swift, Theme.swift, TypesetterApp.swift, Updater.swift
+59%: Compiling AppFrame.swift, AppPages.swift, FirstSyncView.swift, FontCatalog.swift, FontCollections.swift, FontPreview.swift, GoogleFontsPage.swift, L10n.swift, LibraryView.swift, MenuContentView.swift, NonMacStub.swift, ProblemsView.swift, Support.swift, SyncCoordinator.swift, TeamTab.swift, Theme.swift, TypesetterApp.swift, Updater.swift
+59%: Compile Typesetter (x86_64)
+59%: Create universal binary TypesetterCore_Module.o
+59%: Compile Typesetter (arm64)
+59%: Extract app intents metadata
+59%: Compile 18 Swift source files (arm64)
+59%: Compile 18 Swift source files (x86_64)
+2026-12-26 19:48:42.481 appintentsmetadataprocessor[2109:9808] Starting appintentsmetadataprocessor export
+2026-12-26 19:48:42.542 appintentsmetadataprocessor[2109:9808] Extracted no relevant App Intents symbols, skipping writing output
+
+77%: Register execution policy exception for TypesetterCore_Module.o
+'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+    private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+            ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+@interface NSCache <KeyType, ObjectType> : NSObject
+           ^
+
+79%: Discovering Swift tasks after 'Compiling AppFrame.swift, AppPages.swift, FirstSyncView.swift, FontCatalog.swift, FontCollections.swift, FontPreview.swift, GoogleFontsPage.swift, L10n.swift, LibraryView.swift, MenuContentView.swift, NonMacStub.swift, ProblemsView.swift, Support.swift, SyncCoordinator.swift, TeamTab.swift, Theme.swift, TypesetterApp.swift, Updater.swift'
+79%: Unblock downstream dependents of Typesetter (arm64)
+79%: Copy Typesetter.swiftmodule (arm64)
+79%: Link Typesetter (arm64)
+79%: Copy Typesetter.swiftdoc (arm64)
+79%: Copy Typesetter.abi.json (arm64)
+79%: Copy Typesetter.swiftsourceinfo (arm64)
+'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+/Users/runner/work/typesetter/typesetter/Sources/Typesetter/GoogleFontsPage.swift:104:13: warning: 'nonisolated' can not be applied to variable with non-'Sendable' type 'NSCache<NSString, DescriptorBox>'; this is an error in the Swift 6 language mode
+    private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+            ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSCache.h:13:12: note: generic class 'NSCache' does not conform to the 'Sendable' protocol
+@interface NSCache <KeyType, ObjectType> : NSObject
+           ^
+
+87%: Discovering Swift tasks after 'Compiling AppFrame.swift, AppPages.swift, FirstSyncView.swift, FontCatalog.swift, FontCollections.swift, FontPreview.swift, GoogleFontsPage.swift, L10n.swift, LibraryView.swift, MenuContentView.swift, NonMacStub.swift, ProblemsView.swift, Support.swift, SyncCoordinator.swift, TeamTab.swift, Theme.swift, TypesetterApp.swift, Updater.swift'
+87%: Unblock downstream dependents of Typesetter (x86_64)
+87%: Link Typesetter (x86_64)
+87%: Copy Typesetter.swiftmodule (x86_64)
+87%: Copy Typesetter.swiftdoc (x86_64)
+87%: Copy Typesetter.abi.json (x86_64)
+87%: Copy Typesetter.swiftsourceinfo (x86_64)
+95%: Create universal binary Typesetter
+95%: Generate Typesetter.dSYM for Typesetter
+98%: Register execution policy exception for Typesetter
+100%: Build succeeded
+Build complete!
+build/Typesetter.app: replacing existing signature
+✓ build/Typesetter.app
+x86_64 arm64
+-rw-r--r--  1 runner  staff  164471 Dec 26 19:49 build/Typesetter.app/Contents/Resources/AppIcon.icns
+build/Typesetter.app: valid on disk
+build/Typesetter.app: satisfies its Designated Requirement

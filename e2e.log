@@ -1,0 +1,97 @@
+testfont: /System/Library/Fonts/Supplemental/NotoSansLepcha-Regular.ttf
+== Mac A: eerste sync, uploaden
+✓ font staat in de bibliotheek
+✓ manifest van Mac A zegt: aanwezig
+== Mac B: nieuwe Mac zonder het font
+✓ font is op Mac B geïnstalleerd
+✓ inhoud klopt
+== Mac B: font verwijderen terwijl de app draait
+✓ manifest van Mac B zegt: verwijderd
+== Mac A: weer aan, font moet verdwijnen
+✓ font is van Mac A gehaald
+✓ font staat in de Prullenmand
+== Team: Mac A maakt team Studio en deelt zijn fonts
+✓ team.json is aangemaakt
+✓ font staat in de teammap
+== Team: Mac B (eigen bibliotheek, zonder het font) wordt lid
+✓ teamfont is op Mac B geïnstalleerd
+✓ Font Book-collectie 'Team – Studio' bestaat
+✓ teamfont staat niet in de persoonlijke bibliotheek van Mac B
+== Collecties: Mac A maakt een collectie in Font Book
+familie van het testfont: Noto Sans Lepcha
+gemaakt: E2E Collectie
+lid: [__C.NSFontDescriptorAttributeName(_rawValue: NSFontFamilyAttribute): Noto Sans Lepcha]
+total 64
+drwx------+ 10 runner  staff   320 Dec 26 19:49 .
+drwx------@ 85 runner  staff  2720 Dec 26 19:49 ..
+-rw-r--r--   1 runner  staff   834 Dec 26 19:49 E2E Collectie.collection
+-rw-------   1 runner  staff  2396 Dec 14 04:08 Fixed Width.collection
+-rw-------   1 runner  staff   872 Dec 14 04:08 Fun.collection
+-rw-------   1 runner  staff   815 Dec 14 04:08 Modern.collection
+-rw-------   1 runner  staff   856 Dec 14 04:08 PDF.collection
+-rw-r--r--   1 runner  staff   875 Dec 26 19:49 Team – Studio.collection
+-rw-------   1 runner  staff  1055 Dec 14 04:08 Traditional.collection
+-rw-------   1 runner  staff  1164 Dec 14 04:08 Web.collection
+✓ collectie staat in het manifest van Mac A
+{'E2E Collectie': {'changedAt': 1798314600485, 'changedBy': 'sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4', 'members': ['family:Noto Sans Lepcha'], 'name': 'E2E Collectie', 'present': True}, 'Fun': {'changedAt': 1798314600485, 'changedBy': 'sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4', 'members': ['family:American Typewriter', 'family:Herculanum', 'family:Marker Felt', 'family:Papyrus', 'family:Zapfino'], 'name': 'Fun', 'present': True}, 'Modern': {'changedAt': 1798314600485, 'changedBy': 'sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4', 'members': ['family:Futura', 'family:Gill Sans', 'family:Helvetica Neue', 'family:Optima'], 'name': 'Modern', 'present': True}, 'PDF': {'changedAt': 1798314600485, 'changedBy': 'sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4', 'members': ['family:Courier', 'family:Helvetica', 'family:Symbol', 'family:Times', 'family:Zapf Dingbats'], 'name': 'PDF', 'present': True}, 'Traditional': {'changedAt': 1798314600485, 'changedBy': 'sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4', 'members': ['name:Baskerville', 'name:BigCaslon-Medium', 'name:Cochin', 'name:Copperplate', 'name:Didot'], 'name': 'Traditional', 'present': True}, 'Web': {'changedAt': 1798314600485, 'changedBy': 'sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4', 'members': ['family:Andale Mono', 'family:Arial', 'family:Arial Black', 'family:Brush Script MT', 'family:Comic Sans MS', 'family:Georgia', 'family:Impact', 'family:Times New Roman', 'family:Trebuchet MS', 'family:Verdana', 'family:Webdings'], 'name': 'Web', 'present': True}}
+== Collecties: Mac B (zonder de collectie) krijgt hem
+weg: E2E Collectie
+✓ collectie is op Mac B gemaakt
+lid: [__C.NSFontDescriptorAttributeName(_rawValue: NSFontFamilyAttribute): Noto Sans Lepcha]
+== Collecties: Mac B verwijdert hem terwijl de app draait
+weg: E2E Collectie
+✓ manifest van Mac B zegt: collectie verwijderd
+== Exporteren als zip
+✓ zip-bestand is gemaakt
+Archive:  /Users/runner/work/_temp/e2e-export.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-26-2026 19:50   E2E Export/
+    24500  12-26-2026 19:50   E2E Export/E2E-Export.ttf
+---------                     -------
+    24500                     2 files
+✓ zip bevat het font met zijn eigen naam in een map
+✓ inhoud is gelijk aan het origineel
+== Aan- en uitzetten
+testfont: /System/Library/Fonts/Supplemental/Webdings.ttf
+✓ macOS ziet het testfont
+✓ uitgezet: weg uit de Fonts-map
+✓ uitgezet: bewaard bij Typesetter
+✓ macOS ziet het font niet meer
+✓ bibliotheek: nog aanwezig, niet verwijderd
+✓ weer aan: terug in de Fonts-map
+✓ macOS ziet het font weer
+✓ niets achtergebleven bij Typesetter
+✓ hetzelfde bestand
+✓ bibliotheek: nog steeds aanwezig
+2026-12-26T19:50:16.543Z  e2e-toggle: uitzetten
+2026-12-26T19:50:16.545Z  uitgezet: 1 fonts
+2026-12-26T19:50:16.552Z  e2e-toggle: staat uit, over 40 s weer aan
+2026-12-26T19:51:00.459Z  e2e-toggle: aanzetten
+2026-12-26T19:51:00.465Z  aangezet: 1 fonts
+== Bijwerken vanuit de app
+/Users/runner/work/_temp/update/new/Typesetter.app: replacing existing signature
+✓ geïnstalleerde app is bijgewerkt naar 99.0.0
+✓ bijgewerkte app is weer gestart
+✓ oude versie opgeruimd
+2026-12-26T19:51:07.435Z  update gevonden: 99.0.0
+2026-12-26T19:51:07.435Z  update downloaden: file:///Users/runner/work/_temp/update/Typesetter-99.0.0.zip
+2026-12-26T19:51:07.482Z  update 99.0.0 installeren in /Users/runner/work/_temp/update/installed/Typesetter.app
+== Logboek
+✓ logboek bevat afgeronde rondes
+2026-12-26T19:51:07.435Z  update downloaden: file:///Users/runner/work/_temp/update/Typesetter-99.0.0.zip
+2026-12-26T19:51:07.435Z  ronde begint
+2026-12-26T19:51:07.437Z  Fonts-map gelezen: 2 fonts, 0 problemen (0.0s)
+2026-12-26T19:51:07.450Z  andere Macs: sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4, sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4, sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4; 0 nog niet binnen (0.0s)
+2026-12-26T19:51:07.452Z  fonts klaar: 0 erbij, 0 bijgewerkt, 0 weg, 0 wachten (0.0s)
+2026-12-26T19:51:07.454Z  collecties: 5, 0 gewijzigd (0.0s)
+2026-12-26T19:51:07.457Z  ronde klaar (0.0s)
+2026-12-26T19:51:07.482Z  update 99.0.0 installeren in /Users/runner/work/_temp/update/installed/Typesetter.app
+2026-12-26T19:51:07.815Z  Typesetter 99.0.0 start op sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4
+2026-12-26T19:51:07.832Z  ronde begint
+2026-12-26T19:51:07.836Z  Fonts-map gelezen: 2 fonts, 0 problemen (0.0s)
+2026-12-26T19:51:07.845Z  andere Macs: sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4, sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4, sat12-bq166-f409f511-f74c-44b1-b88a-33a44343ad3e-6A4256C878B4; 0 nog niet binnen (0.0s)
+2026-12-26T19:51:07.848Z  fonts klaar: 0 erbij, 0 bijgewerkt, 0 weg, 0 wachten (0.0s)
+2026-12-26T19:51:07.849Z  collecties: 5, 0 gewijzigd (0.0s)
+2026-12-26T19:51:07.852Z  ronde klaar (0.0s)
+== Klaar: alle stappen geslaagd

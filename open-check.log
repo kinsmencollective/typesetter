@@ -1,0 +1,10 @@
+actieve app: Finder, voorste venster van: Finder, groot Typesetter-venster: false
+actieve app: Typesetter, voorste venster van: Typesetter, groot Typesetter-venster: true
+✓ eerste keer openen: venster vooraan
+actieve app: Finder, voorste venster van: Finder, groot Typesetter-venster: false
+actieve app: Typesetter, voorste venster van: Typesetter, groot Typesetter-venster: true
+✓ na stoppen opnieuw openen: venster vooraan
+actieve app: Finder, voorste venster van: Finder, groot Typesetter-venster: false
+✓ draait nog in de menubalk
+actieve app: Typesetter, voorste venster van: Typesetter, groot Typesetter-venster: true
+✓ venster gesloten, app weer geopend: venster vooraan
