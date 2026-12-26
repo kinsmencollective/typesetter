@@ -374,6 +374,10 @@ struct LibrarySidebar: View {
                 item(.source(.other), "tray", L10n.t("Overig", "Other"), count { $0.source == .other })
             }
 
+            NavSection(key: "discover", title: L10n.t("Ontdekken", "Discover"), containsActive: page == .googleFonts) {
+                pageItem(.googleFonts, "globe", "Google Fonts")
+            }
+
             NavSection(key: "upkeep", title: L10n.t("Onderhoud", "Upkeep"),
                        containsActive: page == .library && (filter.scope == .disabled || filter.scope == .problems)) {
                 item(.disabled, "moon", L10n.t("Uitgezet", "Turned off"), count { !$0.active })

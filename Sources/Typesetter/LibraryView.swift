@@ -153,6 +153,7 @@ struct LibraryView: View {
         case .addTeam: pageCard { AddTeamPage() }
         case .settings: pageCard { SettingsPage() }
         case .trash: pageCard { TrashPage() }
+        case .googleFonts: pageCard { GoogleFontsPage(search: $filter.search) }
         }
     }
 
@@ -460,6 +461,7 @@ struct LibraryView: View {
         case "team": page = coordinator.teams.first.map { .team($0.teamID) } ?? .addTeam
         case "settings": page = .settings
         case "trash": page = .trash
+        case "google": page = .googleFonts
         default: break
         }
     }

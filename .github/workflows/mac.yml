@@ -199,6 +199,23 @@ jobs:
           sleep 10
           screencapture -x library-narrow-panel.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=google build/Typesetter.app/Contents/MacOS/Typesetter > demo-google-app.log 2>&1 &
+          PID=$!
+          sleep 14
+          screencapture -x google-demo.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=google TYPESETTER_LIBRARY_SAMPLE="Hamburgefonstiv 2026" build/Typesetter.app/Contents/MacOS/Typesetter > demo-google-dark-app.log 2>&1 &
+          PID=$!
+          sleep 16
+          screencapture -x google-sample-dark.png
+          kill $PID || true
+          # Een echte familie toevoegen: daarna staat Lobster in ~/Library/Fonts en toont de pagina "Op je Mac".
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_PAGE=google TYPESETTER_DEMO_GOOGLE_ADD=Lobster build/Typesetter.app/Contents/MacOS/Typesetter > demo-google-add-app.log 2>&1 &
+          PID=$!
+          sleep 18
+          screencapture -x google-add.png
+          kill $PID || true
+          ls -la "$HOME/Library/Fonts" | grep -i lobster | tee google-add.log || echo "Lobster niet gevonden" | tee google-add.log
           TYPESETTER_DEMO=1 TYPESETTER_DEMO_DARK=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-dark-app.log 2>&1 &
           PID=$!
           sleep 8

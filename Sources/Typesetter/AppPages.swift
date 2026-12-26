@@ -13,6 +13,8 @@ enum AppPage: Hashable {
     case addTeam
     case settings
     case trash
+    /// Alle Google Fonts doorzoeken en toevoegen.
+    case googleFonts
 }
 
 extension SyncCoordinator {
