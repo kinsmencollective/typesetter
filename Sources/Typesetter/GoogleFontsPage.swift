@@ -17,18 +17,12 @@ final class GoogleFontsStore: ObservableObject {
 
     @Published private(set) var catalog: GoogleFontsCatalog?
     @Published private(set) var state: State = .idle
-    /// Voorbeelden die klaar zijn, per familie (alleen de naam, of het hele font voor eigen tekst).
-    @Published private(set) var previews: [String: Data] = [:]
     /// Families die nu worden toegevoegd.
     @Published private(set) var adding: Set<String> = []
     @Published var message: String?
 
     static let remote = URL(string: "https://raw.githubusercontent.com/kinsmencollective/typesetter-releases/main/google-fonts.json")!
     private let cacheFile: URL
-    private var queue: [(key: String, url: URL)] = []
-    private var requested: Set<String> = []
-    private var active = 0
-    private var descriptors: [String: CTFontDescriptor] = [:]
 
     private init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -78,44 +72,36 @@ final class GoogleFontsStore: ObservableObject {
 
     // MARK: Voorbeelden
 
-    static func previewKey(_ family: GoogleFamily, full: Bool) -> String { family.name + (full ? "|full" : "|menu") }
-
-    /// Het font voor een voorbeeld, als het er al is.
-    func previewFont(_ family: GoogleFamily, full: Bool, size: CGFloat) -> Font? {
-        let key = Self.previewKey(family, full: full)
-        if descriptors[key] == nil, let data = previews[key] {
-            descriptors[key] = CTFontManagerCreateFontDescriptorFromData(data as CFData)
-        }
-        guard let descriptor = descriptors[key] else { return nil }
-        return Font(CTFontCreateWithFontDescriptor(descriptor, size, nil))
+    /// Adres van het voorbeeld: met eigen tekst het hele Regular-bestand, anders het kleine bestand met alleen de
+    /// tekens van de naam.
+    func previewURL(_ family: GoogleFamily, full: Bool) -> URL? {
+        guard let catalog, let path = full ? family.previewStyle?.path : (family.menu ?? family.previewStyle?.path) else { return nil }
+        return catalog.url(path)
     }
 
-    /// Vraagt een voorbeeld aan: `full` is het hele Regular-bestand (voor eigen tekst), anders het kleine bestand
-    /// met alleen de tekens van de naam. Hoogstens zes tegelijk.
-    func requestPreview(_ family: GoogleFamily, full: Bool) {
-        let key = Self.previewKey(family, full: full)
-        guard previews[key] == nil, !requested.contains(key), let catalog,
-              let path = full ? family.previewStyle?.path : (family.menu ?? family.previewStyle?.path),
-              let url = catalog.url(path) else { return }
-        requested.insert(key)
-        queue.append((key, url))
-        pump()
+    /// Wat al geladen is (blijft in het geheugen, zodat terugscrollen meteen werkt).
+    nonisolated static func cachedPreview(_ url: URL) -> CTFontDescriptor? {
+        previewCache.object(forKey: url.absoluteString as NSString)?.descriptor
     }
 
-    private func pump() {
-        while active < 6, !queue.isEmpty {
-            let next = queue.removeFirst()
-            active += 1
-            Task {
-                let data = try? await URLSession.shared.data(from: next.url).0
-                active -= 1
-                if let data, CTFontManagerCreateFontDescriptorFromData(data as CFData) != nil {
-                    previews[next.key] = data
-                }
-                pump()
-            }
-        }
+    /// Laadt een voorbeeld, buiten de hoofdthread. Hoogstens acht tegelijk, de laatst gevraagde eerst (dat is wat
+    /// nu in beeld komt). Scrolt een regel uit beeld, dan stopt zijn download.
+    nonisolated static func loadPreview(_ url: URL) async -> CTFontDescriptor? {
+        if let cached = cachedPreview(url) { return cached }
+        await previewGate.enter()
+        defer { Task { await previewGate.leave() } }
+        guard !Task.isCancelled, let data = try? await URLSession.shared.data(from: url).0,
+              let descriptor = CTFontManagerCreateFontDescriptorFromData(data as CFData) else { return nil }
+        previewCache.setObject(DescriptorBox(descriptor), forKey: url.absoluteString as NSString)
+        return descriptor
     }
+
+    private nonisolated static let previewGate = DownloadGate(limit: 8)
+    private nonisolated static let previewCache: NSCache<NSString, DescriptorBox> = {
+        let cache = NSCache<NSString, DescriptorBox>()
+        cache.countLimit = 600
+        return cache
+    }()
 
     // MARK: Toevoegen
 
@@ -176,6 +162,37 @@ final class GoogleFontsStore: ObservableObject {
     """
 }
 
+/// Een CTFontDescriptor om tussen threads door te geven en te bewaren.
+final class DescriptorBox: @unchecked Sendable {
+    let descriptor: CTFontDescriptor
+    init(_ descriptor: CTFontDescriptor) { self.descriptor = descriptor }
+}
+
+/// Laat hoogstens `limit` downloads tegelijk lopen; wie het laatst vraagt, is het eerst aan de beurt.
+actor DownloadGate {
+    private let limit: Int
+    private var running = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    init(limit: Int) { self.limit = limit }
+
+    func enter() async {
+        if running < limit {
+            running += 1
+            return
+        }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func leave() {
+        if let next = waiting.popLast() {
+            next.resume()
+        } else {
+            running -= 1
+        }
+    }
+}
+
 extension GoogleCategory {
     var title: String {
         switch self {
@@ -198,6 +215,10 @@ struct GoogleFontsPage: View {
     @State private var sort: GoogleFontsQuery.Sort = .popular
     @State private var sample = ""
     @State private var size: Double = 36
+    /// De gefilterde lijst, alleen opnieuw berekend als zoeken, soort, volgorde of de lijst verandert.
+    @State private var shown: [GoogleFamily] = []
+    /// Familienamen die al op deze Mac staan (klein geschreven).
+    @State private var installed: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -210,6 +231,15 @@ struct GoogleFontsPage: View {
             controls
             content
         }
+        .onAppear {
+            installed = Set(library.fonts.map { $0.family.lowercased() })
+            refresh()
+        }
+        .onChange(of: search) { refresh() }
+        .onChange(of: category) { refresh() }
+        .onChange(of: sort) { refresh() }
+        .onChange(of: store.catalog?.generated) { refresh() }
+        .onChange(of: library.fonts.count) { installed = Set(library.fonts.map { $0.family.lowercased() }) }
         .task {
             await store.load()
             // Alleen voor schermafbeeldingen in de automatische test: voorbeeldtekst, en een familie toevoegen.
@@ -221,8 +251,8 @@ struct GoogleFontsPage: View {
         }
     }
 
-    private var families: [GoogleFamily] {
-        GoogleFontsQuery(search: search, category: category, sort: sort).apply(store.catalog?.families ?? [])
+    private func refresh() {
+        shown = GoogleFontsQuery(search: search, category: category, sort: sort).apply(store.catalog?.families ?? [])
     }
 
     private var header: some View {
@@ -235,8 +265,8 @@ struct GoogleFontsPage: View {
                         .foregroundStyle(KColor.ink)
                         .lineLimit(1)
                     if let catalog = store.catalog {
-                        KCountPill(text: L10n.t("\(families.count) van \(catalog.families.count) families",
-                                                "\(families.count) of \(catalog.families.count) families"))
+                        KCountPill(text: L10n.t("\(shown.count) van \(catalog.families.count) families",
+                                                "\(shown.count) of \(catalog.families.count) families"))
                     }
                 }
                 Text(L10n.t("Gratis fonts, ook voor klantwerk. Toevoegen zet ze in je bibliotheek en ze gaan mee naar je andere Mac.",
@@ -348,9 +378,7 @@ struct GoogleFontsPage: View {
     }
 
     private var list: some View {
-        let installed = Set(library.fonts.map { $0.family.lowercased() })
-        let shown = families
-        return Group {
+        Group {
             if shown.isEmpty {
                 KEmptyState(systemImage: "magnifyingglass", title: L10n.t("Niets gevonden", "Nothing found"),
                             text: L10n.t("Probeer een andere naam of soort.", "Try another name or kind."))
@@ -360,12 +388,13 @@ struct GoogleFontsPage: View {
                     LazyVStack(spacing: 0) {
                         ForEach(shown) { family in
                             GoogleFamilyRow(family: family, sample: sample, size: size,
-                                            installed: installed.contains(family.name.lowercased()))
+                                            installed: installed.contains(family.name.lowercased()),
+                                            adding: store.adding.contains(family.name),
+                                            previewURL: store.previewURL(family, full: !sample.isEmpty))
                             if family.id != shown.last?.id { Rectangle().fill(KColor.line).frame(height: 1) }
                         }
                     }
                 }
-                .scrollOnOverflow()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -379,12 +408,14 @@ struct GoogleFontsPage: View {
 struct GoogleFamilyRow: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var library: FontCatalog
-    @ObservedObject private var store = GoogleFontsStore.shared
     let family: GoogleFamily
     let sample: String
     let size: Double
     let installed: Bool
+    let adding: Bool
+    let previewURL: URL?
     @State private var hovering = false
+    @State private var descriptor: CTFontDescriptor?
 
     private var full: Bool { !sample.isEmpty }
 
@@ -417,16 +448,21 @@ struct GoogleFamilyRow: View {
         .padding(.vertical, 14)
         .background(hovering ? KColor.surfaceHover : KColor.card)
         .onHover { hovering = $0 }
-        .onAppear { store.requestPreview(family, full: full) }
-        .onChange(of: full) { store.requestPreview(family, full: full) }
+        // Alleen zolang de regel in beeld is; daarna stopt de download.
+        .task(id: previewURL) {
+            guard let previewURL else { return }
+            if let cached = GoogleFontsStore.cachedPreview(previewURL) { descriptor = cached; return }
+            descriptor = nil
+            descriptor = await GoogleFontsStore.loadPreview(previewURL)
+        }
     }
 
     @ViewBuilder
     private var preview: some View {
         // Met eigen tekst het hele font; anders alleen de naam (een klein bestand, snel geladen).
         let text = full ? sample : family.name
-        if let font = store.previewFont(family, full: full, size: size) {
-            Text(text).font(font).foregroundStyle(KColor.ink).lineLimit(1)
+        if let descriptor {
+            Text(text).font(Font(CTFontCreateWithFontDescriptor(descriptor, size, nil))).foregroundStyle(KColor.ink).lineLimit(1)
         } else {
             Text(text).font(.system(size: size)).foregroundStyle(KColor.inkMuted.opacity(0.35)).lineLimit(1)
                 .redacted(reason: .placeholder)
@@ -443,7 +479,7 @@ struct GoogleFamilyRow: View {
                 .frame(height: 32)
                 .background(Capsule().fill(KColor.successSoft))
                 .help(L10n.t("Deze familie staat al op deze Mac.", "This family is already on this Mac."))
-        } else if store.adding.contains(family.name) {
+        } else if adding {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(L10n.t("Toevoegen…", "Adding…")).kText(.small, KColor.inkMuted)
@@ -451,7 +487,7 @@ struct GoogleFamilyRow: View {
             .frame(height: 32)
         } else {
             Button {
-                Task { await store.add(family, coordinator: coordinator, library: library) }
+                Task { await GoogleFontsStore.shared.add(family, coordinator: coordinator, library: library) }
             } label: {
                 Label(L10n.t("Toevoegen", "Add"), systemImage: "plus")
             }
