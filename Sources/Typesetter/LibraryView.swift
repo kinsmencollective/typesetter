@@ -36,16 +36,21 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
             w.title = "Typesetter"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
-            w.backgroundColor = KChrome.nsBackdrop
+            w.backgroundColor = KChrome.nsFrame
             let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 900)
             w.setContentSize(NSSize(width: min(1280, screen.width - 40), height: min(820, screen.height - 40)))
-            w.minSize = NSSize(width: 980, height: 600)
+            w.minSize = NSSize(width: 720, height: 560)
             w.isReleasedWhenClosed = false
             w.setFrameAutosaveName("TypesetterLibrary2")
             w.delegate = self
             if w.frame.origin == .zero { w.center() }
             window = w
             catalog.reload()
+            // Alleen voor schermafbeeldingen in de automatische test: een smal venster.
+            if let text = ProcessInfo.processInfo.environment["TYPESETTER_DEMO_WINDOW_WIDTH"], let width = Double(text) {
+                w.setContentSize(NSSize(width: width, height: 680))
+                w.center()
+            }
             // Alleen voor de automatische test: het venster na een paar seconden sluiten, zoals met het rode knopje.
             if let text = ProcessInfo.processInfo.environment["TYPESETTER_TEST_CLOSE_AFTER"], let seconds = Double(text) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak w] in w?.performClose(nil) }
@@ -170,16 +175,38 @@ struct LibraryView: View {
                     }
                 }
                 toolbar(kinds: true)
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 12) {
-                        fontList(families)
-                            .frame(maxHeight: .infinity)
-                        if !compare.ids.isEmpty { compareBar }
+                // Breed: lijst en paneel naast elkaar. Smal: alleen de lijst; een gekozen font schuift er als paneel overheen.
+                GeometryReader { geometry in
+                    let wide = geometry.size.width >= 720
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 12) {
+                            fontList(families)
+                                .frame(maxHeight: .infinity)
+                            if !compare.ids.isEmpty { compareBar }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if wide {
+                            detail
+                                .frame(width: geometry.size.width >= 940 ? 320 : 280)
+                                .frame(maxHeight: .infinity)
+                        }
                     }
-                    .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
-                    detail
-                        .frame(width: 310)
-                        .frame(maxHeight: .infinity)
+                    .overlay(alignment: .trailing) {
+                        if !wide, selected != nil {
+                            detail
+                                .frame(width: min(320, geometry.size.width - 32))
+                                .frame(maxHeight: .infinity)
+                                .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
+                                .overlay(alignment: .topTrailing) {
+                                    Button { selected = nil } label: { Image(systemName: "xmark") }
+                                        .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
+                                        .help(L10n.t("Sluiten", "Close"))
+                                        .padding(12)
+                                }
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
+                        }
+                    }
+                    .animation(.easeOut(duration: 0.18), value: selected == nil)
                 }
             case .compare:
                 toolbar(kinds: false)
@@ -711,35 +738,22 @@ struct LibraryFamilyRow: View {
                     .lineLimit(1)
                     .layoutPriority(1)
                 Spacer(minLength: 8)
-                // Labels alleen als er plek is.
+                buttons(active: active)
+            }
+            // Het voorbeeld links; rechts, onder de knoppen, de labels (bron, klant, variabel).
+            HStack(alignment: .top, spacing: 12) {
+                SpecimenText(text: sample.isEmpty ? family.name : sample, font: representative, size: size, dimmed: !active)
+                    .frame(minWidth: 120, alignment: .leading)
+                    .padding(.leading, 28)
+                Spacer(minLength: 0)
                 ViewThatFits(in: .horizontal) {
                     pills(all: true)
                     pills(all: false)
                     EmptyView()
                 }
-                if !family.managedKeys.isEmpty {
-                    if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
-                        KIconMenu(systemImage: family.fonts.contains { !$0.teamIDs.isEmpty } ? "person.2.fill" : "person.2",
-                                  help: L10n.t("Delen met team", "Share with team")) {
-                            FamilyShareItems(family: family)
-                        }
-                    }
-                    KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
-                        FamilyExportItems(family: family)
-                    }
-                }
-                KIconMenu(systemImage: "ellipsis", help: L10n.t("Meer", "More")) {
-                    FamilyActionItems(family: family, all: false)
-                }
-                CompareToggle(isOn: compare.contains(representative.id), disabled: compare.isFull) {
-                    compare.toggle(representative.id)
-                }
-                if !family.managedKeys.isEmpty {
-                    ActiveSwitch(isOn: active, keys: family.managedKeys)
-                }
+                .layoutPriority(1)
+                .padding(.top, 2)
             }
-            SpecimenText(text: sample.isEmpty ? family.name : sample, font: representative, size: size, dimmed: !active)
-                .padding(.leading, 28)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
@@ -752,6 +766,38 @@ struct LibraryFamilyRow: View {
         .onTapGesture { selected = representative }
         .kContextMenu { FamilyActionItems(family: family) }
     }
+    /// Knoppen op vaste plekken, zodat ze in elke regel onder elkaar staan. Wat bij een font niet kan, laat een lege plek.
+    private func buttons(active: Bool) -> some View {
+        let managed = !family.managedKeys.isEmpty
+        return HStack(spacing: FamilyRowSlots.spacing) {
+            if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                FamilyRowSlots.slot {
+                    if managed {
+                        KIconMenu(systemImage: family.fonts.contains { !$0.teamIDs.isEmpty } ? "person.2.fill" : "person.2",
+                                  help: L10n.t("Delen met team", "Share with team")) {
+                            FamilyShareItems(family: family)
+                        }
+                    }
+                }
+            }
+            FamilyRowSlots.slot {
+                if managed {
+                    KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Exporteren", "Export")) {
+                        FamilyExportItems(family: family)
+                    }
+                }
+            }
+            FamilyRowSlots.slot {
+                KIconMenu(systemImage: "ellipsis", help: L10n.t("Meer", "More")) {
+                    FamilyActionItems(family: family, all: false)
+                }
+            }
+            FamilyRowSlots.trailing(compare: CompareToggle(isOn: compare.contains(family.representative.id), disabled: compare.isFull) {
+                compare.toggle(family.representative.id)
+            }, switch: managed ? ActiveSwitch(isOn: active, keys: family.managedKeys) : nil)
+        }
+    }
+
     /// Bron, klant of team, en "Variabel". Zonder `all` alleen de klant of het team.
     private func pills(all: Bool) -> some View {
         HStack(spacing: 6) {
@@ -766,6 +812,26 @@ struct LibraryFamilyRow: View {
                 ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
             }
             if all && family.fonts.contains(where: \.variable) { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+        }
+    }
+}
+
+/// Vaste plekken voor de knoppen rechts in de lijst, zodat ze in elke regel precies onder elkaar staan.
+enum FamilyRowSlots {
+    static let spacing: CGFloat = 6
+
+    static func slot<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content().frame(width: 32, height: 32)
+    }
+
+    /// Vergelijken en aan/uit; zonder schakelaar blijft zijn plek leeg.
+    static func trailing(compare: CompareToggle, switch toggle: ActiveSwitch?) -> some View {
+        HStack(spacing: spacing) {
+            compare.frame(width: 32, height: 32)
+            Group {
+                if let toggle { toggle } else { Color.clear }
+            }
+            .frame(width: 40, height: 32)
         }
     }
 }
@@ -787,10 +853,8 @@ struct LibraryFontRow: View {
                              dimmed: !catalog.isActive(font))
             }
             Spacer(minLength: 8)
-            CompareToggle(isOn: compare.contains(font.id), disabled: compare.isFull) { compare.toggle(font.id) }
-            if let key = font.managedKey {
-                ActiveSwitch(isOn: catalog.isActive(font), keys: [key])
-            }
+            FamilyRowSlots.trailing(compare: CompareToggle(isOn: compare.contains(font.id), disabled: compare.isFull) { compare.toggle(font.id) },
+                                    switch: font.managedKey.map { ActiveSwitch(isOn: catalog.isActive(font), keys: [$0]) })
         }
         .padding(.leading, 48)
         .padding(.trailing, 20)

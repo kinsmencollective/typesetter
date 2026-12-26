@@ -3,23 +3,23 @@ import AppKit
 import SwiftUI
 import TypesetterCore
 
-// Het hoofdscherm volgens kinsmen-ui `app-frame.tsx` (thema "Signal"): een rand (backdrop) om een donker frame
-// met afgeronde hoeken. In het frame staat de zijbalk; de pagina ligt ernaast op een afgerond paneel.
-// Het frame is in licht en donker gelijk; licht of donker verandert de rand en de pagina.
+// Het hoofdscherm volgens kinsmen-ui `app-frame.tsx` (thema "Signal"): een donker frame met de zijbalk, en de pagina
+// op een afgerond paneel. Het frame is in licht en donker gelijk; licht of donker verandert de pagina.
+// Uitzondering voor Typesetter: geen lichte rand (backdrop) om het frame; het frame loopt tot de rand van het venster.
 
-/// Kleuren van de rand en het frame (`--backdrop`, `--frame`, `--frame-raise`, `--frame-ink`, `--frame-muted`).
+/// Kleuren van het frame (`--frame`, `--frame-raise`, `--frame-ink`, `--frame-muted`).
 enum KChrome {
-    static let backdrop = dynamic(light: 0xD6D6CF, dark: 0x26262A)
     static let frame = Color(nsColor: color(0x0B0B0C))
+    static let nsFrame = color(0x0B0B0C)
     static let raise = dynamic(light: 0x232326, dark: 0x1F1F22)
     static let ink = Color(nsColor: color(0xF4F4F1))
     static let muted = dynamic(light: 0xA1A1A6, dark: 0x9A9A9F)
     static let warning = Color(nsColor: color(0xFFCB6B))
-    static let nsBackdrop = dynamicNS(light: 0xD6D6CF, dark: 0x26262A)
 
-    /// `--radius-frame` en `--radius-panel`.
-    static let frameRadius: CGFloat = 36
+    /// `--radius-panel`.
     static let panelRadius: CGFloat = 28
+    /// Onder deze vensterbreedte toont de zijbalk alleen pictogrammen.
+    static let compactWidth: CGFloat = 1040
 
     private static func color(_ hex: UInt32) -> NSColor {
         NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
@@ -56,47 +56,61 @@ enum AppAppearance: String {
     }
 }
 
-/// Rand, frame, zijbalk en paneel. De pagina komt in `content`.
+/// Smalle zijbalk (alleen pictogrammen) in een klein venster.
+private struct SidebarCompactKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var sidebarCompact: Bool {
+        get { self[SidebarCompactKey.self] }
+        set { self[SidebarCompactKey.self] = newValue }
+    }
+}
+
+/// Frame, zijbalk en paneel. De pagina komt in `content`. In een smal venster wordt de zijbalk smal.
 struct AppFrameView<Sidebar: View, Content: View>: View {
     @ViewBuilder let sidebar: Sidebar
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-                .frame(width: 236)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: KChrome.panelRadius, style: .continuous).fill(KColor.page))
-                .clipShape(RoundedRectangle(cornerRadius: KChrome.panelRadius, style: .continuous))
-                .padding([.top, .bottom, .trailing], 12)
+        GeometryReader { geometry in
+            let compact = geometry.size.width < KChrome.compactWidth
+            HStack(spacing: 0) {
+                sidebar
+                    .frame(width: compact ? 72 : 236)
+                    .environment(\.sidebarCompact, compact)
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: KChrome.panelRadius, style: .continuous).fill(KColor.page))
+                    .clipShape(RoundedRectangle(cornerRadius: KChrome.panelRadius, style: .continuous))
+                    .padding([.top, .bottom, .trailing], 10)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(RoundedRectangle(cornerRadius: KChrome.frameRadius, style: .continuous).fill(KChrome.frame))
-        .clipShape(RoundedRectangle(cornerRadius: KChrome.frameRadius, style: .continuous))
-        // Bovenin een strook rand voor de knoppen van het venster (sluiten, verkleinen, vergroten).
-        .padding(.top, 30)
-        .padding([.leading, .trailing, .bottom], 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(KChrome.backdrop)
+        .background(KChrome.frame)
         .ignoresSafeArea()
     }
 }
 
 /// Bovenaan de zijbalk: het icoon en de naam (`SidebarBrand`).
 struct SidebarBrand: View {
+    @Environment(\.sidebarCompact) private var compact
+
     var body: some View {
         HStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 40, height: 40)
-            Text("Typesetter")
-                .font(KFont.display(17, weight: 700))
-                .tracking(-0.3)
-                .foregroundStyle(KChrome.ink)
-            Spacer(minLength: 0)
+            if !compact {
+                Text("Typesetter")
+                    .font(KFont.display(17, weight: 700))
+                    .tracking(-0.3)
+                    .foregroundStyle(KChrome.ink)
+                Spacer(minLength: 0)
+            }
         }
-        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
+        .padding(.horizontal, compact ? 0 : 8)
         .padding(.vertical, 8)
     }
 }
@@ -110,6 +124,7 @@ struct NavSection<Content: View>: View {
     @ViewBuilder let content: Content
     @AppStorage private var closed: Bool
     @State private var hovering = false
+    @Environment(\.sidebarCompact) private var compact
 
     init(key: String, title: String, containsActive: Bool, @ViewBuilder content: () -> Content) {
         self.key = key
@@ -125,8 +140,12 @@ struct NavSection<Content: View>: View {
                 withAnimation(.easeOut(duration: 0.15)) { closed.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    Text(title).font(KFont.body(12, weight: 500)).lineLimit(1)
-                    Spacer(minLength: 4)
+                    if compact {
+                        Rectangle().fill(KChrome.raise).frame(height: 1)
+                    } else {
+                        Text(title).font(KFont.body(12, weight: 500)).lineLimit(1)
+                        Spacer(minLength: 4)
+                    }
                     Image(systemName: "chevron.down")
                         .font(.system(size: 10, weight: .semibold))
                         .rotationEffect(.degrees(closed ? -90 : 0))
@@ -138,7 +157,7 @@ struct NavSection<Content: View>: View {
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
-            .help(closed ? L10n.t("Uitklappen", "Expand") : L10n.t("Inklappen", "Collapse"))
+            .help(compact ? title : closed ? L10n.t("Uitklappen", "Expand") : L10n.t("Inklappen", "Collapse"))
             if !closed {
                 VStack(alignment: .leading, spacing: 2) { content }
             }
@@ -157,8 +176,35 @@ struct SidebarItem: View {
     var warning = false
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.sidebarCompact) private var compact
 
     var body: some View {
+        if compact { compactBody } else { fullBody }
+    }
+
+    /// Smalle zijbalk: alleen het pictogram; de naam staat in de tooltip.
+    private var compactBody: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(KChrome.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isSelected || hovering ? KChrome.raise : .clear))
+                .overlay(alignment: .topTrailing) {
+                    if isSelected || (warning && (count ?? 0) > 0) {
+                        Circle().fill(isSelected ? KColor.signal : KChrome.warning).frame(width: 7, height: 7).padding(6)
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(count.map { "\(title) (\($0))" } ?? title)
+    }
+
+    private var fullBody: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
@@ -198,6 +244,7 @@ struct SidebarItem: View {
 struct FrameThemeSwitch: View {
     @AppStorage(AppAppearance.key) private var stored = AppAppearance.system.rawValue
     @Namespace private var knob
+    @Environment(\.sidebarCompact) private var compact
 
     private let options: [(AppAppearance, String, String)] = [
         (.system, "circle.lefthalf.filled", L10n.t("Zoals macOS", "Same as macOS")),
@@ -206,7 +253,8 @@ struct FrameThemeSwitch: View {
     ]
 
     var body: some View {
-        HStack(spacing: 4) {
+        let layout = compact ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
             ForEach(options, id: \.0) { value, icon, label in
                 let active = stored == value.rawValue
                 Button {
@@ -274,6 +322,7 @@ struct PageBar: View {
 struct LibrarySidebar: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var catalog: FontCatalog
+    @Environment(\.sidebarCompact) private var compact
     @Binding var filter: CatalogFilter
     @Binding var page: AppPage
 
@@ -283,9 +332,10 @@ struct LibrarySidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Ruimte voor de knoppen van het venster (sluiten, verkleinen, vergroten).
             SidebarBrand()
                 .padding(.horizontal, 10)
-                .padding(.top, 12)
+                .padding(.top, 38)
                 .padding(.bottom, 6)
             ScrollView { sections.padding(.horizontal, 10).padding(.bottom, 12) }
                 .scrollIndicators(.never)
@@ -295,10 +345,13 @@ struct LibrarySidebar: View {
                 pageItem(.trash, "trash", L10n.t("Prullenbak", "Trash"), count: coordinator.trash.count)
                 HStack {
                     FrameThemeSwitch()
-                    Spacer()
-                    Text("v\(version)").font(KFont.body(12, weight: 500)).foregroundStyle(KChrome.muted)
+                    if !compact {
+                        Spacer()
+                        Text("v\(version)").font(KFont.body(12, weight: 500)).foregroundStyle(KChrome.muted)
+                    }
                 }
-                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, compact ? 0 : 6)
                 .padding(.top, 10)
             }
             .padding(.horizontal, 10)

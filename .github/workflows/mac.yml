@@ -189,6 +189,16 @@ jobs:
           sleep 10
           screencapture -x library-panel-dark.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_DEMO_WINDOW_WIDTH=760 TYPESETTER_LIBRARY_MODE=disabled TYPESETTER_LIBRARY_DEMO_DISABLED=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-narrow-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-narrow.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_DEMO_WINDOW_WIDTH=760 TYPESETTER_LIBRARY_MODE=disabled TYPESETTER_LIBRARY_DEMO_DISABLED=1 TYPESETTER_LIBRARY_SELECT="Brand Sans" build/Typesetter.app/Contents/MacOS/Typesetter > demo-narrow-dark-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-narrow-panel.png
+          kill $PID || true
           TYPESETTER_DEMO=1 TYPESETTER_DEMO_DARK=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-dark-app.log 2>&1 &
           PID=$!
           sleep 8
