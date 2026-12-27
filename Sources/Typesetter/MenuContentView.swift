@@ -7,6 +7,8 @@ import TypesetterCore
 struct MenuContentView: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var updater: Updater
+    /// Het venster van dit menu, om het te sluiten als het grote venster opengaat.
+    @State private var menuWindow = WindowHolder()
     @ObservedObject private var catalog = LibraryWindow.shared.catalog
     @State private var search = ""
 
@@ -30,6 +32,7 @@ struct MenuContentView: View {
         .onAppear {
             if catalog.fonts.isEmpty && !catalog.loading { catalog.reload() }
         }
+        .background(WindowReader(holder: menuWindow))
     }
 
     // MARK: Kop
@@ -199,8 +202,38 @@ struct MenuContentView: View {
     }
 
     private func open(_ request: LibraryRequest?) {
+        // Eerst dit menu dicht, dan het venster open.
+        menuWindow.window?.close()
+        for window in NSApp.windows where window.className.contains("MenuBarExtra") && window.isVisible { window.close() }
         LibraryWindow.shared.show(coordinator: coordinator, updater: updater)
         if let request { catalog.request = request }
+    }
+}
+
+/// Bewaart het venster waarin een view staat.
+@MainActor
+final class WindowHolder {
+    weak var window: NSWindow?
+}
+
+/// Geeft het venster van de view door aan een `WindowHolder`.
+struct WindowReader: NSViewRepresentable {
+    let holder: WindowHolder
+
+    func makeNSView(context: Context) -> NSView {
+        let view = ReaderView()
+        view.holder = holder
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    final class ReaderView: NSView {
+        weak var holder: WindowHolder?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { holder?.window = window }
+        }
     }
 }
 
