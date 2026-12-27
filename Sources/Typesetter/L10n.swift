@@ -38,8 +38,9 @@ enum L10n {
             return t("De map van team \(name) is niet bereikbaar", "Team \(name)'s folder can't be reached")
         case .unreadableFont(let name):
             return t("Kan \(name) niet lezen als font", "Can't read \(name) as a font")
-        case .unreadableDevice(let name):
-            return t("Gegevens van een andere Mac (\(name)) zijn nog niet binnen", "Data from another Mac (\(name)) hasn't arrived yet")
+        case .unreadableDevice:
+            return t("Een andere Mac heeft een nieuwere Typesetter. Werk deze Mac bij in Instellingen.",
+                     "Another Mac has a newer Typesetter. Update this Mac in Settings.")
         case .checksumMismatch(let name):
             return t("\(name) komt nog binnen uit iCloud", "\(name) is still arriving from iCloud")
         case .fileError(let name, let message):

@@ -183,7 +183,9 @@ public final class LibraryStore {
         return e
     }()
 
-    /// Leest de manifesten van alle Macs. Bestanden die nog niet gedownload zijn worden opgevraagd en overgeslagen.
+    /// Leest de manifesten van alle Macs. Bestanden die nog niet gedownload zijn worden opgevraagd en overgeslagen,
+    /// zonder melding: iCloud haalt de nieuwe versie van een andere Mac vaak net op, dat gaat vanzelf over.
+    /// Een melding komt er alleen als een andere Mac een nieuwere Typesetter heeft.
     public func readManifests() -> (manifests: [DeviceManifest], problems: [SyncProblem]) {
         guard let items = try? fm.contentsOfDirectory(at: devicesDirectory, includingPropertiesForKeys: nil) else { return ([], []) }
         var byDevice: [String: DeviceManifest] = [:]
@@ -197,14 +199,11 @@ public final class LibraryStore {
             guard url.pathExtension == "json", !name.hasPrefix(".") else { continue }
             guard Self.isLocal(url) else {
                 requestDownload(url)
-                problems.append(.unreadableDevice(fileName: name))
                 continue
             }
+            // Half geschreven of nog niet helemaal binnen: de volgende ronde weer.
             guard let data = try? Data(contentsOf: url),
-                  let manifest = try? JSONDecoder().decode(DeviceManifest.self, from: data) else {
-                problems.append(.unreadableDevice(fileName: name))
-                continue
-            }
+                  let manifest = try? JSONDecoder().decode(DeviceManifest.self, from: data) else { continue }
             guard manifest.format <= DeviceManifest.currentFormat else {
                 problems.append(.unreadableDevice(fileName: name))
                 continue

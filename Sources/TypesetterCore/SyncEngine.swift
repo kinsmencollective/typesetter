@@ -691,7 +691,7 @@ public final class SyncEngine {
         // Wat weten je andere Macs, en in welke modus werken we?
         let read = store.readManifests()
         let others = read.manifests.filter { $0.deviceID != config.deviceID }
-        log("andere Macs: \(others.map(\.deviceName).joined(separator: ", ")); \(read.problems.count) nog niet binnen (\(elapsed()))")
+        log("andere Macs: \(others.map(\.deviceName).joined(separator: ", ")); \(read.problems.count) onleesbaar (\(elapsed()))")
         report.problems += read.problems
         let mode = ([state.mode] + others.map(\.mode)).compactMap { $0 }.max { $0.changedAt < $1.changedAt }
         let primaryID = mode?.kind == .primary ? mode?.primaryDeviceID : nil

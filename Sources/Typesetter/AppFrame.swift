@@ -55,22 +55,30 @@ struct AppFrameView<Content: View>: View {
     @Binding var page: AppPage
     @ViewBuilder let content: Content
 
+    // Elke rij krijgt precies de breedte van het venster. Zo kan niets het scherm breder maken dan het venster
+    // (dan schoof alles naar links en rechts buiten beeld); wat niet past, valt rechts weg binnen die rij.
     var body: some View {
-        VStack(spacing: 0) {
-            // Links ruimte voor de knoppen van het venster (sluiten, verkleinen, vergroten).
-            TopBar(filter: $filter, page: $page)
-                .padding(.leading, 86)
-                .padding(.trailing, 24)
-                .padding(.top, 12)
-                .frame(height: 70)
-            SubBar(filter: $filter, page: $page)
-                .padding(.horizontal, 24)
-                .padding(.top, 4)
-                .padding(.bottom, 14)
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            VStack(spacing: 0) {
+                // Links ruimte voor de knoppen van het venster (sluiten, verkleinen, vergroten).
+                TopBar(filter: $filter, page: $page)
+                    .padding(.leading, 86)
+                    .padding(.trailing, 24)
+                    .padding(.top, 12)
+                    .frame(width: width, height: 70, alignment: .leading)
+                SubBar(filter: $filter, page: $page, wide: width >= 1100)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 4)
+                    .padding(.bottom, 14)
+                    .frame(width: width, alignment: .leading)
+                content
+                    .frame(width: width, alignment: .topLeading)
+                    .frame(maxHeight: .infinity)
+            }
+            .frame(width: width, height: geometry.size.height, alignment: .topLeading)
+            .clipped()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(KColor.page)
         .ignoresSafeArea()
     }
@@ -254,19 +262,23 @@ struct SubBar: View {
     @EnvironmentObject private var catalog: FontCatalog
     @Binding var filter: CatalogFilter
     @Binding var page: AppPage
+    /// Breed venster: zoekveld breder en de sync-status met tekst.
+    var wide = true
 
     private var area: NavArea { NavArea.of(page: page, scope: filter.scope) }
 
     var body: some View {
         HStack(spacing: 12) {
+            // De onderdelen schuiven als ze niet passen; ze maken de rij nooit breder.
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) { items }
                     .padding(.vertical, 2)
             }
-            .layoutPriority(1)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             KSearchField(placeholder: L10n.t("Zoek op naam, familie of klant", "Search name, family or client"), text: $filter.search)
-                .frame(minWidth: 180, maxWidth: 300)
-            SyncStatus()
+                .frame(width: wide ? 260 : 200)
+            SyncStatus(showText: wide)
+                .fixedSize()
         }
         .frame(height: 42)
     }
@@ -338,6 +350,8 @@ struct SubBar: View {
 struct SyncStatus: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var catalog: FontCatalog
+    /// Zonder tekst staat de status in de tooltip van het bolletje.
+    var showText = true
 
     var body: some View {
         HStack(spacing: 10) {
@@ -346,12 +360,15 @@ struct SyncStatus: View {
                     Circle()
                         .fill(coordinator.statusIsBad ? KColor.danger : coordinator.phase == .syncing ? KColor.inkMuted : KColor.successInk)
                         .frame(width: 7, height: 7)
-                    Text(coordinator.statusText)
-                        .kText(.small, coordinator.statusIsBad ? KColor.dangerInk : KColor.inkMuted)
-                        .lineLimit(1)
+                        .help(coordinator.statusText)
+                    if showText {
+                        Text(coordinator.statusText)
+                            .kText(.small, coordinator.statusIsBad ? KColor.dangerInk : KColor.inkMuted)
+                            .lineLimit(1)
+                            .frame(maxWidth: 180, alignment: .leading)
+                    }
                 }
             }
-            .layoutPriority(-1)
             Button {
                 coordinator.syncNow(manual: true)
                 catalog.reload()

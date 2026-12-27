@@ -19,7 +19,7 @@ final class ActivityStore: ObservableObject {
             .appendingPathComponent("nl.kinsmen.typesetter", isDirectory: true)
         url = support.appendingPathComponent("activity.json")
         log = ActivityLog.load(from: url)
-        if isDemo && log.entries.isEmpty { log = Self.demo }
+        if isDemo && log.entries.isEmpty && ProcessInfo.processInfo.environment["TYPESETTER_DEMO_ACTIVITY_EMPTY"] != "1" { log = Self.demo }
     }
 
     func record(_ kind: ActivityEntry.Kind, _ title: String, _ detail: String = "", count: Int = 0) {
@@ -154,10 +154,11 @@ struct LibraryOverview: View {
     }
 
     private var shares: [Share] {
-        let total = max(families.count, 1)
         var counts: [FontKind: Int] = [:]
-        for family in families { counts[family.representative.kind, default: 0] += 1 }
-        return counts.filter { $0.key != .unknown && $0.value > 0 }
+        for family in families where family.representative.kind != .unknown { counts[family.representative.kind, default: 0] += 1 }
+        // Aandeel van de families waarvan de soort bekend is, zodat de vlakken samen op 100 % uitkomen.
+        let total = max(counts.values.reduce(0, +), 1)
+        return counts.filter { $0.value > 0 }
             .sorted { $0.value > $1.value }
             .prefix(5)
             .map { Share(kind: $0.key, count: $0.value, percent: Int((Double($0.value) * 100 / Double(total)).rounded())) }

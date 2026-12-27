@@ -358,7 +358,7 @@ public enum SyncProblem: Equatable, Sendable {
     case teamUnavailable(name: String)
     /// Een bestand in de Fonts-map kon niet gelezen worden als font.
     case unreadableFont(fileName: String)
-    /// Het bestand van een andere Mac kon niet gelezen worden (vaak: nog niet gedownload).
+    /// Een andere Mac gebruikt een nieuwere versie van Typesetter; zijn gegevens kunnen we niet lezen.
     case unreadableDevice(fileName: String)
     /// Een font uit de bibliotheek is gedownload maar klopt niet (nog niet volledig binnen).
     case checksumMismatch(name: String)

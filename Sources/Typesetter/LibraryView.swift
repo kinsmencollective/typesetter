@@ -226,7 +226,8 @@ struct LibraryView: View {
         }
         .padding([.horizontal, .bottom], 24)
         .padding(.top, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(width: outer.size.width, height: outer.size.height, alignment: .topLeading)
+        .clipped()
         }
     }
 
