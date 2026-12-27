@@ -229,7 +229,7 @@ struct LibraryOverview: View {
         return Button {
             withAnimation(.easeOut(duration: 0.15)) { kind = isOn ? nil : share.kind }
         } label: {
-            ZStack(alignment: .bottomTrailing) {
+            ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(KindChips.title(share.kind)).font(KFont.body(13, weight: 500)).lineLimit(1)
                     Spacer(minLength: 0)
@@ -242,9 +242,10 @@ struct LibraryOverview: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if first {
                     Image(systemName: isOn ? "xmark" : "arrow.up.right")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(KColor.signal)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 36, height: 36)
+                        .offset(x: 6, y: -6)
                         .background(Circle().fill(KColor.switchOn))
                 }
             }
