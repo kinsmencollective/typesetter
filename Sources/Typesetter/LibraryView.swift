@@ -800,12 +800,12 @@ struct LibraryFamilyRow: View {
         }
     }
 
-    /// Bron, klant of team, en "Variabel". Zonder `all` alleen de klant of het team.
+    /// "Variabel", klant of team, en de bron. Zonder `all` alleen de klant of het team.
+    /// De bron (My fonts, System) staat altijd helemaal rechts, zodat die in elke regel op dezelfde plek staat;
+    /// wat er soms bij komt, schuift er links naast.
     private func pills(all: Bool) -> some View {
         HStack(spacing: 6) {
-            if all {
-                ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
-            }
+            if all && family.fonts.contains(where: \.variable) { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
             if let client = family.fonts.compactMap(\.client).first {
                 SourcePill(text: client, tone: .success, icon: "folder.fill")
             } else if let team = family.fonts.flatMap(\.teamIDs).first {
@@ -813,7 +813,9 @@ struct LibraryFamilyRow: View {
             } else if !all {
                 ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
             }
-            if all && family.fonts.contains(where: \.variable) { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+            if all {
+                ForEach(family.sources, id: \.self) { SourcePill(text: SourcePill.title($0), tone: SourcePill.tone($0)) }
+            }
         }
     }
 }
@@ -1150,9 +1152,9 @@ struct FontDetailPanel: View {
                         Text("\(font.family) · \(font.style)").kText(.small, KColor.inkMuted)
                     }
                     HStack(spacing: 6) {
-                        SourcePill(text: SourcePill.title(font.source), tone: SourcePill.tone(font.source))
-                        if let client = font.client { SourcePill(text: client, tone: .success, icon: "folder.fill") }
                         if font.variable { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+                        if let client = font.client { SourcePill(text: client, tone: .success, icon: "folder.fill") }
+                        SourcePill(text: SourcePill.title(font.source), tone: SourcePill.tone(font.source))
                     }
                 }
 

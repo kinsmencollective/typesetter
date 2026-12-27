@@ -35,4 +35,6 @@ SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, letters, knoppen, me
     overheen, met een sluitknop.
 12. **Knoppen in een lijst staan op vaste plekken** (`FamilyRowSlots`), zodat ze in elke regel onder elkaar staan.
     Kan een knop bij een regel niet, dan blijft zijn plek leeg. Labels (bron, klant, variabel) staan op de regel
-    eronder, rechts uitgelijnd, zodat ze de knoppen niet verschuiven.
+    eronder, rechts uitgelijnd, zodat ze de knoppen niet verschuiven. Het label dat in elke regel staat (de bron:
+    My fonts, System; bij Google Fonts soort en licentie) staat helemaal rechts; wat er soms bij komt (Variabel,
+    klant, team) schuift er links naast. Zo staat hetzelfde label in elke regel op dezelfde plek.

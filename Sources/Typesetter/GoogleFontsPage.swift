@@ -558,8 +558,9 @@ struct GoogleFamilyRow: View {
 
     private func pills(all: Bool) -> some View {
         HStack(spacing: 6) {
-            if let kind = family.kind { SourcePill(text: kind.title) }
+            // Wat soms voorkomt (Variabel) links; soort en licentie altijd op dezelfde plek rechts.
             if all && !family.axes.isEmpty { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
+            if let kind = family.kind { SourcePill(text: kind.title) }
             if all, let license = family.license { SourcePill(text: license, tone: .outline) }
         }
     }
@@ -593,8 +594,8 @@ struct GoogleFamilyDetail: View {
                     }
                     HStack(spacing: 6) {
                         if let kind = family.kind { SourcePill(text: kind.title) }
-                        if !family.axes.isEmpty { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
                         if let license = family.license { SourcePill(text: license, tone: .outline) }
+                        if !family.axes.isEmpty { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
                     }
                 }
 
