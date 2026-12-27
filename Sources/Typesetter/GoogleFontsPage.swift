@@ -20,6 +20,8 @@ final class GoogleFontsStore: ObservableObject {
     /// Families die nu worden toegevoegd.
     @Published private(set) var adding: Set<String> = []
     @Published var message: String?
+    /// De melding is een fout (blijft dan langer staan, in het rood).
+    @Published private(set) var messageIsError = false
 
     static let remote = URL(string: "https://raw.githubusercontent.com/kinsmencollective/typesetter-releases/main/google-fonts.json")!
     private let cacheFile: URL
@@ -130,6 +132,7 @@ final class GoogleFontsStore: ObservableObject {
             }
         } catch {
             SyncLog.write("Google Font \(family.name) niet toegevoegd: \(error.localizedDescription)")
+            messageIsError = true
             message = L10n.t("\(family.name) toevoegen is niet gelukt. Controleer je internet en probeer het nog eens.",
                              "Couldn't add \(family.name). Check your internet connection and try again.")
             return
@@ -140,6 +143,7 @@ final class GoogleFontsStore: ObservableObject {
         var added = Set(UserDefaults.standard.stringArray(forKey: "googleFontsAdded") ?? [])
         added.insert(family.name)
         UserDefaults.standard.set(Array(added), forKey: "googleFontsAdded")
+        messageIsError = false
         message = result.added.isEmpty
             ? L10n.t("\(family.name) stond al in je Fonts-map.", "\(family.name) was already in your Fonts folder.")
             : L10n.t("\(family.name) toegevoegd (\(L10n.fonts(result.added.count))). Gaat mee naar je andere Mac.",
@@ -197,6 +201,33 @@ actor DownloadGate {
     }
 }
 
+/// Kleine melding die even onderin verschijnt.
+struct GoogleToast: View {
+    let text: String
+    let isError: Bool
+    let close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(isError ? KColor.dangerInk : KColor.successInk)
+            Text(text).kText(.small).lineLimit(2)
+            Button(action: close) { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
+                .buttonStyle(.plain)
+                .foregroundStyle(KColor.inkMuted)
+                .help(L10n.t("Sluiten", "Close"))
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 16)
+        .padding(.vertical, 10)
+        .background(Capsule().fill(KColor.card))
+        .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 14, y: 4)
+        .frame(maxWidth: 520)
+    }
+}
+
 extension GoogleCategory {
     var title: String {
         switch self {
@@ -229,14 +260,22 @@ struct GoogleFontsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header
-            if let message = store.message {
-                KCallout(tone: .success, systemImage: "checkmark.circle", text: message) {
-                    Button(L10n.t("Oké", "OK")) { store.message = nil }.buttonStyle(.kinsmen(.ghost, .sm))
-                }
-            }
             controls
             content
         }
+        // Melding onderin, klein en rustig; verdwijnt vanzelf.
+        .overlay(alignment: .bottom) {
+            if let message = store.message {
+                GoogleToast(text: message, isError: store.messageIsError) { store.message = nil }
+                    .padding(.bottom, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: message) {
+                        try? await Task.sleep(for: .seconds(store.messageIsError ? 8 : 4))
+                        if store.message == message { store.message = nil }
+                    }
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: store.message)
         .onAppear {
             installed = Set(library.fonts.map { $0.family.lowercased() })
             refresh()
@@ -551,7 +590,7 @@ struct GoogleFamilyRow: View {
             } label: {
                 Label(L10n.t("Toevoegen", "Add"), systemImage: "plus")
             }
-            .buttonStyle(.kinsmen(.outline, .sm))
+            .buttonStyle(.kinsmen(.primary, .sm))
             .help(L10n.t("Alle \(family.styles.count) stijlen in je bibliotheek zetten", "Put all \(family.styles.count) styles in your library"))
         }
     }

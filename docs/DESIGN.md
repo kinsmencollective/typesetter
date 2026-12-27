@@ -38,3 +38,7 @@ SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, letters, knoppen, me
     eronder, rechts uitgelijnd, zodat ze de knoppen niet verschuiven. Het label dat in elke regel staat (de bron:
     My fonts, System; bij Google Fonts soort en licentie) staat helemaal rechts; wat er soms bij komt (Variabel,
     klant, team) schuift er links naast. Zo staat hetzelfde label in elke regel op dezelfde plek.
+13. **De hoofdactie in een lijst heeft de accentkleur** (bijvoorbeeld Toevoegen bij Google Fonts), zodat die opvalt
+    tussen de rustige knoppen.
+14. **Een korte bevestiging is een kleine melding onderin** (een pil met een vinkje), geen groot vlak bovenin. Die
+    verdwijnt na een paar seconden vanzelf; een fout blijft wat langer staan en kan met het kruisje dicht.
