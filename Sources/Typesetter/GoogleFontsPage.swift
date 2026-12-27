@@ -576,7 +576,7 @@ struct GoogleFamilyDetail: View {
     @State private var specimen: CTFontDescriptor?
 
     private var specimenText: String {
-        sample.isEmpty ? "Aa Bb Cc Dd Ee\nabcdefghijklm\nnopqrstuvwxyz\n0123456789 &?!" : sample
+        sample.isEmpty ? "Aa Bb Cc Dd\nabcdefghijk\nlmnopqrstu\nvwxyz 0123\n456789 &?!" : sample
     }
 
     private var store: GoogleFontsStore { GoogleFontsStore.shared }
@@ -644,11 +644,18 @@ struct GoogleFamilyDetail: View {
     private var specimenBox: some View {
         Group {
             if let specimen {
-                Text(specimenText)
-                    .font(Font(CTFontCreateWithFontDescriptor(specimen, 32, nil)))
-                    .foregroundStyle(KColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                // Elke regel past altijd op één regel; wordt het paneel smaller, dan wordt de letter kleiner.
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(specimenText.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(Font(CTFontCreateWithFontDescriptor(specimen, 32, nil)))
+                            .foregroundStyle(KColor.ink)
+                            .lineLimit(sample.isEmpty ? 1 : nil)
+                            .minimumScaleFactor(0.4)
+                            .fixedSize(horizontal: false, vertical: !sample.isEmpty)
+                    }
+                }
+                .textSelection(.enabled)
             } else {
                 HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }.frame(height: 150)
             }
