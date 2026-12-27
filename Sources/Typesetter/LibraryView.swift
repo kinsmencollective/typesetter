@@ -99,8 +99,8 @@ struct LibraryView: View {
     var body: some View {
         AppFrameView(filter: $filter, page: $page) {
             VStack(spacing: 0) {
-                SyncBanners(showLocalOnly: true, bottomPadding: 12)
-                    .padding(.horizontal, 24)
+                SyncBanners(showLocalOnly: true, topPadding: 16)
+                    .padding(.horizontal, 28)
                 card
             }
         }
@@ -154,92 +154,79 @@ struct LibraryView: View {
 
     private func pageCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .padding([.horizontal, .bottom], 24)
-            .padding(.top, 4)
+            .padding(.horizontal, 28)
+            .padding(.top, 22)
+            .padding(.bottom, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    /// De bibliotheek: links de lijst, rechts het gekozen font groot (of wat er onlangs gebeurde).
+    /// Is het venster smal, dan schuift het gekozen font als paneel over de lijst.
     private var fontsCard: some View {
         let families = filter.apply(catalog.fonts)
         return GeometryReader { outer in
-        VStack(alignment: .leading, spacing: 18) {
-            // Het overzicht (deze Mac en de soorten) bij Alle fonts en Mijn fonts, als het venster hoog genoeg is.
-            if mode == .fonts, filter.search.isEmpty, filter.scope == .all || filter.scope == .source(.mine),
-               outer.size.height >= 600 || forceOverview, !catalog.fonts.isEmpty {
-                LibraryOverview(families: familiesIgnoringKind, kind: $filter.kind)
-            }
-            cardHeader(families)
-            switch mode {
-            case .fonts:
-                if let message = catalog.message {
-                    KCallout(tone: .danger, systemImage: "exclamationmark.triangle", text: message) {
-                        Button(L10n.t("Oké", "OK")) { catalog.message = nil }.buttonStyle(.kinsmen(.ghost, .sm))
+            let wide = outer.size.width >= 800
+            let inspectorWidth: CGFloat = outer.size.width >= 1000 ? 340 : 300
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 14) {
+                    cardHeader(families)
+                    switch mode {
+                    case .fonts:
+                        if let message = catalog.message {
+                            KCallout(tone: .danger, systemImage: "exclamationmark.triangle", text: message) {
+                                Button(L10n.t("Oké", "OK")) { catalog.message = nil }.buttonStyle(.kinsmen(.ghost, .sm))
+                            }
+                        }
+                        toolbar(search: true)
+                        fontList(families)
+                            .frame(maxHeight: .infinity)
+                        if !compare.ids.isEmpty { compareBar.padding(.bottom, 16) }
+                    case .compare:
+                        toolbar(search: false)
+                        CompareView(fonts: comparedFonts, sample: sample, size: size,
+                                    remove: {
+                                        compare.remove($0.id)
+                                        if compare.ids.isEmpty { mode = .fonts }
+                                    },
+                                    clear: { compare.removeAll(); mode = .fonts },
+                                    showDetails: { selected = $0; mode = .fonts })
+                    case .glyphs:
+                        GlyphView(font: selected, family: selected.map { f in catalog.fonts.filter { $0.family == f.family } } ?? [],
+                                  selected: $selected)
                     }
                 }
-                toolbar(kinds: true)
-                // Breed: lijst en paneel naast elkaar. Smal: alleen de lijst; een gekozen font schuift er als paneel overheen.
-                GeometryReader { geometry in
-                    let wide = geometry.size.width >= 720
-                    HStack(alignment: .top, spacing: 16) {
-                        VStack(spacing: 12) {
-                            fontList(families)
-                                .frame(maxHeight: .infinity)
-                            if !compare.ids.isEmpty { compareBar }
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        if wide {
-                            detail
-                                .frame(width: geometry.size.width >= 940 ? 320 : 280)
-                                .frame(maxHeight: .infinity)
-                        }
-                    }
-                    .overlay(alignment: .trailing) {
-                        if !wide, selected != nil {
-                            detail
-                                .frame(width: min(320, geometry.size.width - 32))
-                                .frame(maxHeight: .infinity)
-                                .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
-                                .overlay(alignment: .topTrailing) {
-                                    Button { selected = nil } label: { Image(systemName: "xmark") }
-                                        .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
-                                        .help(L10n.t("Sluiten", "Close"))
-                                        .padding(12)
-                                }
-                                .transition(.move(edge: .trailing).combined(with: .opacity))
-                        }
-                    }
-                    .animation(.easeOut(duration: 0.18), value: selected == nil)
+                .padding(.horizontal, 28)
+                .padding(.top, 22)
+                .padding(.bottom, mode == .fonts ? 0 : 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if wide && mode == .fonts {
+                    Rectangle().fill(KColor.line).frame(width: 1)
+                    detail
+                        .frame(width: inspectorWidth)
+                        .frame(maxHeight: .infinity)
                 }
-            case .compare:
-                toolbar(kinds: false)
-                CompareView(fonts: comparedFonts, sample: sample, size: size,
-                            remove: {
-                                compare.remove($0.id)
-                                if compare.ids.isEmpty { mode = .fonts }
-                            },
-                            clear: { compare.removeAll(); mode = .fonts },
-                            showDetails: { selected = $0; mode = .fonts })
-            case .glyphs:
-                GlyphView(font: selected, family: selected.map { f in catalog.fonts.filter { $0.family == f.family } } ?? [],
-                          selected: $selected)
             }
+            .overlay(alignment: .trailing) {
+                if !wide, mode == .fonts, selected != nil {
+                    detail
+                        .frame(width: min(320, outer.size.width - 32))
+                        .frame(maxHeight: .infinity)
+                        .background(KColor.page)
+                        .overlay(alignment: .leading) { Rectangle().fill(KColor.line).frame(width: 1) }
+                        .shadow(color: .black.opacity(0.12), radius: 18, x: -4)
+                        .overlay(alignment: .topTrailing) {
+                            Button { selected = nil } label: { Image(systemName: "xmark") }
+                                .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
+                                .help(L10n.t("Sluiten", "Close"))
+                                .padding(12)
+                        }
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.18), value: selected == nil)
+            .frame(width: outer.size.width, height: outer.size.height, alignment: .topLeading)
+            .clipped()
         }
-        .padding([.horizontal, .bottom], 24)
-        .padding(.top, 4)
-        .frame(width: outer.size.width, height: outer.size.height, alignment: .topLeading)
-        .clipped()
-        }
-    }
-
-    /// Alleen voor de automatische test (klein scherm): het overzicht ook in een laag venster.
-    private var forceOverview: Bool { ProcessInfo.processInfo.environment["TYPESETTER_LIBRARY_OVERVIEW"] == "1" }
-
-    /// De families in deze lijst, zonder het filter op soort (voor het overzicht).
-    private var familiesIgnoringKind: [CatalogFamily] {
-        var all = filter
-        all.kind = nil
-        all.search = ""
-        return all.apply(catalog.fonts)
     }
 
     /// Onder de lijst, zodra je fonts met + hebt gekozen.
@@ -259,8 +246,7 @@ struct LibraryView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(KColor.card))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.field))
     }
 
     @ViewBuilder
@@ -277,7 +263,7 @@ struct LibraryView: View {
                 .help(L10n.t("Terug naar de lijst (Esc)", "Back to the list (Esc)"))
                 Text(mode == .compare ? L10n.t("Vergelijken", "Compare")
                      : L10n.t("Alle tekens", "All characters") + (selected.map { " · " + $0.family } ?? ""))
-                    .font(KFont.display(28, weight: 600))
+                    .font(KFont.display(26, weight: 600))
                     .tracking(-0.6)
                     .foregroundStyle(KColor.ink)
                     .lineLimit(1)
@@ -290,12 +276,12 @@ struct LibraryView: View {
     private func listHeader(_ families: [CatalogFamily]) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Text(scopeTitle)
-                .font(KFont.display(28, weight: 600))
+                .font(KFont.display(26, weight: 600))
                 .tracking(-0.6)
                 .foregroundStyle(KColor.ink)
                 .lineLimit(1)
                 .layoutPriority(1)
-            KCountPill(text: countText(families))
+            Text(countText(families)).kText(.small, KColor.inkMuted).lineLimit(1)
             let keys = families.flatMap(\.managedKeys)
             if !keys.isEmpty && filter.scope != .all {
                 KIconMenu(systemImage: "power", help: L10n.t("Alles aan- of uitzetten", "Turn all on or off"), bordered: true) {
@@ -310,6 +296,15 @@ struct LibraryView: View {
                 }
             }
             Spacer(minLength: 12)
+            Button { coordinator.installFonts() } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(KColor.signal)
+                    Text(L10n.t("Fonts toevoegen", "Add fonts"))
+                }
+            }
+            .buttonStyle(.kinsmen(.secondary, .sm))
+            .help(L10n.t("Kies fonts of mappen; ze komen in je Fonts-map en gaan mee naar je andere Mac.",
+                         "Choose fonts or folders; they go into your Fonts folder and to your other Mac."))
         }
         .frame(height: 36)
     }
@@ -334,49 +329,18 @@ struct LibraryView: View {
 
     // MARK: Werkbalk
 
-    private func toolbar(kinds: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "character.cursor.ibeam").foregroundStyle(KColor.inkMuted)
-                    TextField("", text: $sample)
-                        .textFieldStyle(.plain)
-                        .font(KFont.body(14))
-                        .foregroundStyle(KColor.ink)
-                        .background(alignment: .leading) {
-                            if sample.isEmpty {
-                                Text(L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"))
-                                    .font(KFont.body(14)).foregroundStyle(KColor.inkMuted).lineLimit(1).allowsHitTesting(false)
-                            }
-                        }
-                    if !sample.isEmpty {
-                        Button { sample = "" } label: { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(KColor.inkMuted)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 40)
-                .background(Capsule().fill(KColor.card))
-                .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
-                HStack(spacing: 8) {
-                    Image(systemName: "textformat.size").foregroundStyle(KColor.inkMuted)
-                    Slider(value: $size, in: 12...120)
-                        .frame(width: 120)
-                        .controlSize(.small)
-                    Text("\(Int(size)) pt").kText(.caption, KColor.inkMuted).monospacedDigit().frame(width: 44, alignment: .trailing)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 40)
-                .background(Capsule().fill(KColor.card))
-                .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
-                .fixedSize()
+    /// Zoeken, je eigen voorbeeldtekst, de soort en de grootte: één rustige regel.
+    private func toolbar(search: Bool) -> some View {
+        HStack(spacing: 8) {
+            if search {
+                KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoek op naam, familie of klant", "Search name, family or client"),
+                       text: $filter.search)
+                    .frame(minWidth: 140)
             }
-            if kinds {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    KindChips(kind: $filter.kind)
-                }
-            }
+            KField(systemImage: "character.cursor.ibeam", placeholder: L10n.t("Voorbeeldtekst", "Sample text"), text: $sample)
+                .frame(minWidth: 120, maxWidth: search ? CGFloat(220) : CGFloat.infinity)
+            if search { KindMenu(kind: $filter.kind) }
+            SizeMenu(size: $size)
         }
     }
 
@@ -395,9 +359,9 @@ struct LibraryView: View {
                 KEmptyState(systemImage: "magnifyingglass", title: L10n.t("Niets gevonden", "Nothing found"),
                             text: L10n.t("Probeer een andere zoekterm, soort of bron.", "Try another search, kind or source."))
             } else {
-                // Elke familie op een eigen kaart; opengeklapt staan de stijlen op dezelfde kaart.
+                // Een rustige lijst met dunne lijnen; het gekozen font op een zacht vlak.
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 8) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(families) { family in
                             VStack(spacing: 0) {
                                 LibraryFamilyRow(family: family, sample: sample, size: size,
@@ -405,29 +369,23 @@ struct LibraryView: View {
                                                  selected: $selected, compare: $compare)
                                 if expanded.contains(family.name) && family.fonts.count > 1 {
                                     ForEach(family.fonts) { font in
-                                        Rectangle().fill(KColor.line).frame(height: 1).padding(.leading, 48)
                                         LibraryFontRow(font: font, sample: sample, size: size, selected: $selected, compare: $compare)
                                     }
                                 }
                             }
-                            .background(KColor.card)
-                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            // Gekozen: een donkere rand om de hele kaart.
-                            .overlay {
+                            .background {
                                 if let selected, family.fonts.contains(selected) {
-                                    RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(KColor.ink, lineWidth: 1.5)
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.raise)
                                 }
+                            }
+                            .overlay(alignment: .bottom) {
+                                Rectangle().fill(KColor.line).frame(height: 1).padding(.horizontal, 14)
                             }
                         }
                     }
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 16)
                 }
                 .scrollIndicators(.automatic)
-            }
-        }
-        .background {
-            if families.isEmpty || catalog.fonts.isEmpty {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(KColor.card)
             }
         }
     }
@@ -440,15 +398,15 @@ struct LibraryView: View {
                                 isCompared: compare.contains(selected.id),
                                 compareFull: compare.isFull,
                                 toggleCompare: { compare.toggle(selected.id) },
-                                showCharacters: { mode = .glyphs })
-                    .id(selected.id)
+                                showCharacters: { mode = .glyphs },
+                                select: { self.selected = $0 })
+                    .id(selected.family)
             } else {
-                // Niets gekozen: wat er gebeurde (toegevoegd, gesynct, gedeeld).
+                // Niets gekozen: wat er onlangs gebeurde (toegevoegd, gesynct, gedeeld).
                 ActivityPanel()
             }
         }
-        .background(selected == nil ? KColor.raise : KColor.card)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(KColor.page)
     }
 
     private var comparedFonts: [CatalogFont] {
@@ -592,10 +550,10 @@ struct SourcePill: View {
             if let icon { Image(systemName: icon).font(.system(size: 9, weight: .semibold)) }
             Text(text).font(KFont.body(12, weight: 500)).lineLimit(1)
         }
+        // Rustig: gewone tekst, geen vlakje. Eigen fonts en teamfonts in groen, "Variabel" met een dunne rand.
         .foregroundStyle(tone == .success ? KColor.successInk : KColor.inkMuted)
-        .padding(.horizontal, 10)
-        .frame(height: 24)
-        .background(Capsule().fill(tone == .success ? KColor.successSoft : tone == .neutral ? KColor.raise : .clear))
+        .padding(.horizontal, tone == .outline ? 7 : 0)
+        .frame(height: 20)
         .overlay(Capsule().strokeBorder(tone == .outline ? KColor.line : .clear, lineWidth: 1))
         .fixedSize()
     }
@@ -625,8 +583,7 @@ struct CompareToggle: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(isOn ? KColor.page : KColor.ink)
                 .frame(width: 30, height: 30)
-                .background(Circle().fill(isOn ? KColor.ink : hovering ? KColor.surfaceHover : KColor.card))
-                .overlay(Circle().strokeBorder(isOn ? KColor.ink : KColor.line, lineWidth: 1))
+                .background(Circle().fill(isOn ? KColor.ink : hovering ? KColor.hover : .clear))
                 .contentShape(Circle())
                 .opacity(disabled && !isOn ? 0.4 : 1)
         }
@@ -770,7 +727,7 @@ struct LibraryFamilyRow: View {
                 } else {
                     Color.clear.frame(width: 20, height: 20)
                 }
-                Text(family.name).font(KFont.body(15, weight: 600)).foregroundStyle(KColor.ink).lineLimit(1)
+                Text(family.name).font(KFont.body(14, weight: isSelected ? 600 : 500)).foregroundStyle(KColor.ink).lineLimit(1)
                     .frame(minWidth: 60, alignment: .leading)
                     .layoutPriority(2)
                 Text(family.fonts.count == 1 ? family.fonts[0].style
@@ -796,9 +753,11 @@ struct LibraryFamilyRow: View {
                 .padding(.top, 2)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .background(isSelected ? KColor.raise : hovering ? KColor.surfaceHover : KColor.card)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background {
+            if hovering && !isSelected { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.hover.opacity(0.6)) }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { selected = representative }
@@ -840,7 +799,7 @@ struct LibraryFamilyRow: View {
     /// De bron (My fonts, System) staat altijd helemaal rechts, zodat die in elke regel op dezelfde plek staat;
     /// wat er soms bij komt, schuift er links naast.
     private func pills(all: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 10) {
             if all && family.fonts.contains(where: \.variable) { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
             if let client = family.fonts.compactMap(\.client).first {
                 SourcePill(text: client, tone: .success, icon: "folder.fill")
@@ -896,11 +855,17 @@ struct LibraryFontRow: View {
             FamilyRowSlots.trailing(compare: CompareToggle(isOn: compare.contains(font.id), disabled: compare.isFull) { compare.toggle(font.id) },
                                     switch: font.managedKey.map { ActiveSwitch(isOn: catalog.isActive(font), keys: [$0]) })
         }
-        .padding(.leading, 48)
-        .padding(.trailing, 20)
-        .padding(.vertical, 10)
+        .padding(.leading, 42)
+        .padding(.trailing, 14)
+        .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected == font ? KColor.raise : hovering ? KColor.surfaceHover : KColor.card)
+        .background {
+            if selected == font {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(KColor.card.opacity(0.7)).padding(.horizontal, 6)
+            } else if hovering {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(KColor.hover.opacity(0.6)).padding(.horizontal, 6)
+            }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { selected = font }
@@ -1168,8 +1133,11 @@ struct FontDetailPanel: View {
     let compareFull: Bool
     let toggleCompare: () -> Void
     let showCharacters: () -> Void
+    /// Een andere stijl van deze familie kiezen.
+    var select: (CatalogFont) -> Void = { _ in }
     @State private var details: FontDetails?
     @State private var showAllLanguages = false
+    @State private var showAllStyles = false
 
     private var specimen: String {
         sample.isEmpty ? "Aa Bb Cc Dd Ee\nabcdefghijklm\nnopqrstuvwxyz\n0123456789 &?!" : sample
@@ -1178,26 +1146,17 @@ struct FontDetailPanel: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(font.displayName).kText(.section).fixedSize(horizontal: false, vertical: true)
-                        Text("\(font.family) · \(font.style)").kText(.small, KColor.inkMuted)
-                    }
-                    HStack(spacing: 6) {
-                        if font.variable { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
-                        if let client = font.client { SourcePill(text: client, tone: .success, icon: "folder.fill") }
-                        SourcePill(text: SourcePill.title(font.source), tone: SourcePill.tone(font.source))
-                    }
-                }
-
-                specimenBox
+            VStack(alignment: .leading, spacing: 22) {
+                hero
+                mainButtons
+                if !sample.isEmpty { specimenBox }
+                styles
 
                 if let key = font.managedKey {
                     section(L10n.t("Op deze Mac", "On this Mac")) { activeCard(key) }
                 }
 
-                section(L10n.t("Doen", "Actions")) { actions }.id("actions")
+                section(L10n.t("Meer", "More")) { actions }.id("actions")
 
                 if let d = details {
                     section(L10n.t("Over dit font", "About this font")) { infoRows(d) }
@@ -1207,8 +1166,11 @@ struct FontDetailPanel: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 26)
+            .padding(.top, 26)
+            .padding(.bottom, 24)
         }
+        .scrollIndicators(.never)
         .onAppear {
             // Alleen voor schermafbeeldingen in de automatische test.
             if ProcessInfo.processInfo.environment["TYPESETTER_DEMO_PANEL_SCROLL"] == "1" {
@@ -1216,9 +1178,103 @@ struct FontDetailPanel: View {
             }
         }
         }
-        .task {
+        .task(id: font.id) {
             let font = self.font
+            details = nil
             details = await Task.detached { FontDetails.read(font) }.value
+        }
+    }
+
+    // MARK: Bovenaan
+
+    private var familyFonts: [CatalogFont] {
+        CatalogFamily.group(catalog.fonts.filter { $0.family == font.family }).first?.fonts ?? [font]
+    }
+
+    /// De letters groot in het font zelf, de naam en in één regel wat het is.
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let ns = FontPreview.font(postScriptName: font.postScriptName, family: font.family, covering: "Ag", size: 120) {
+                Text("Ag")
+                    .font(Font(ns))
+                    .foregroundStyle(KColor.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .padding(.bottom, 10)
+                    .accessibilityHidden(true)
+            }
+            Text(font.family)
+                .font(KFont.display(24, weight: 600))
+                .tracking(-0.4)
+                .foregroundStyle(KColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            Text(subtitle).kText(.small, KColor.inkMuted).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var subtitle: String {
+        var parts = [kindTitle]
+        let count = familyFonts.count
+        parts.append(count == 1 ? font.style : L10n.t("\(count) stijlen", "\(count) styles"))
+        if familyFonts.contains(where: \.variable) { parts.append(L10n.t("variabel", "variable")) }
+        if let client = font.client { parts.append(client) }
+        parts.append(SourcePill.title(font.source))
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Delen met team en exporteren: de twee dingen die je het vaakst doet, als knoppen bovenaan.
+    @ViewBuilder
+    private var mainButtons: some View {
+        let familyKeys = coordinator.localFonts.filter { $0.family == font.family }
+        if let key = exportKey {
+            HStack(spacing: 8) {
+                if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
+                    let inTeams = Set(familyKeys.first?.teamIDs ?? []).filter { id in familyKeys.allSatisfy { $0.teamIDs.contains(id) } }
+                    KLabelMenu(help: inTeams.isEmpty ? L10n.t("De hele familie, voor iedereen in het team", "The whole family, for everyone in the team")
+                                                     : L10n.t("Gedeeld met \(inTeams.map { coordinator.teamName($0) }.sorted().joined(separator: ", "))",
+                                                              "Shared with \(inTeams.map { coordinator.teamName($0) }.sorted().joined(separator: ", "))")) {
+                        InspectorButton(systemImage: inTeams.isEmpty ? "person.2" : "person.2.fill", title: L10n.t("Delen met team", "Share with team"))
+                    } content: {
+                        TeamMenuItems(keys: familyKeys.map(\.key), inTeams: inTeams, displayName: font.family)
+                    }
+                }
+                KLabelMenu(help: L10n.t("Als bestanden of zip, bijvoorbeeld voor een klant", "As files or zip, for example for a client")) {
+                    InspectorButton(systemImage: "square.and.arrow.up", title: L10n.t("Exporteren", "Export"))
+                } content: {
+                    KMenuSection(font.displayName) { ExportMenuItems(keys: [key], name: font.displayName) }
+                    if familyKeys.count > 1 {
+                        KMenuDivider()
+                        KMenuSection(L10n.t("Hele familie (\(familyKeys.count))", "Whole family (\(familyKeys.count))")) {
+                            KMenuButton(L10n.t("Als bestanden…", "As files…")) { coordinator.export(familyKeys.map(\.key), name: font.family, asZip: false) }
+                            KMenuButton(L10n.t("Als zip…", "As zip…")) { coordinator.export(familyKeys.map(\.key), name: font.family, asZip: true) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// De stijlen van de familie, elk in zijn eigen letter. Klik om die stijl te kiezen.
+    @ViewBuilder
+    private var styles: some View {
+        let all = familyFonts
+        if all.count > 1 {
+            let limit = 12
+            let shown = showAllStyles ? all : Array(all.prefix(limit))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L10n.t("Stijlen", "Styles")).kText(.caption, KColor.inkMuted).padding(.bottom, 4)
+                ForEach(shown) { style in
+                    StyleRow(font: style, isSelected: style == font, isActive: catalog.isActive(style)) { select(style) }
+                }
+                if all.count > limit {
+                    Button(showAllStyles ? L10n.t("Minder", "Less") : L10n.t("Alle \(all.count) stijlen", "All \(all.count) styles")) {
+                        showAllStyles.toggle()
+                    }
+                    .buttonStyle(.kinsmen(.ghost, .sm))
+                    .padding(.top, 6)
+                }
+            }
         }
     }
 
@@ -1341,8 +1397,7 @@ struct FontDetailPanel: View {
 
     /// Wat je met dit font kunt: elke keuze een eigen regel met uitleg, zodat het duidelijk is wat er gebeurt.
     private var actions: some View {
-        let familyKeys = coordinator.localFonts.filter { $0.family == font.family }
-        return KCard(padding: 6) {
+        KCard(padding: 6) {
             KActionRow(systemImage: "character.textbox", title: L10n.t("Alle tekens", "All characters"),
                        detail: L10n.t("Bekijk elk teken in dit font", "See every character in this font"), perform: showCharacters)
             KActionRow(systemImage: isCompared ? "checkmark" : "square.split.2x1",
@@ -1352,31 +1407,6 @@ struct FontDetailPanel: View {
                                                         : L10n.t("Naast andere fonts zetten", "Put side by side with other fonts"),
                        perform: toggleCompare)
                 .disabled(compareFull && !isCompared)
-            if let key = exportKey {
-                if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
-                    let inTeams = Set(familyKeys.first?.teamIDs ?? []).filter { id in familyKeys.allSatisfy { $0.teamIDs.contains(id) } }
-                    KActionRow(systemImage: inTeams.isEmpty ? "person.2" : "person.2.fill",
-                               title: L10n.t("Delen met team", "Share with team"),
-                               detail: inTeams.isEmpty ? L10n.t("De hele familie, voor iedereen in het team", "The whole family, for everyone in the team")
-                                                       : L10n.t("Gedeeld met \(inTeams.map { coordinator.teamName($0) }.sorted().joined(separator: ", "))",
-                                                                "Shared with \(inTeams.map { coordinator.teamName($0) }.sorted().joined(separator: ", "))"),
-                               action: nil, menuEdge: .leading) {
-                        TeamMenuItems(keys: familyKeys.map(\.key), inTeams: inTeams, displayName: font.family)
-                    }
-                }
-                KActionRow(systemImage: "square.and.arrow.up", title: L10n.t("Exporteren", "Export"),
-                           detail: L10n.t("Als bestanden of zip, bijvoorbeeld voor een klant", "As files or zip, for example for a client"),
-                           action: nil, menuEdge: .leading) {
-                    KMenuSection(font.displayName) { ExportMenuItems(keys: [key], name: font.displayName) }
-                    if familyKeys.count > 1 {
-                        KMenuDivider()
-                        KMenuSection(L10n.t("Hele familie (\(familyKeys.count))", "Whole family (\(familyKeys.count))")) {
-                            KMenuButton(L10n.t("Als bestanden…", "As files…")) { coordinator.export(familyKeys.map(\.key), name: font.family, asZip: false) }
-                            KMenuButton(L10n.t("Als zip…", "As zip…")) { coordinator.export(familyKeys.map(\.key), name: font.family, asZip: true) }
-                        }
-                    }
-                }
-            }
             if font.source == .adobe {
                 KActionRow(systemImage: "a.square", title: L10n.t("Open Creative Cloud", "Open Creative Cloud"),
                            detail: L10n.t("Adobe Fonts beheer je daar", "Adobe Fonts are managed there"), perform: {
@@ -1418,6 +1448,65 @@ struct FontDetailPanel: View {
                 if !last { Rectangle().fill(KColor.line).frame(height: 1) }
             }
         }
+    }
+}
+
+/// Een knop in het paneel rechts: pictogram en tekst op een witte pil met een dunne lijn.
+struct InspectorButton: View {
+    let systemImage: String
+    let title: String
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage).font(.system(size: 12, weight: .medium))
+            Text(title).font(KFont.body(13, weight: 500)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(KColor.ink)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity)
+        .frame(height: 34)
+        .background(Capsule().fill(hovering ? KColor.surfaceHover : KColor.card))
+        .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
+        .contentShape(Capsule())
+        .onHover { hovering = $0 }
+    }
+}
+
+/// Een stijl in het paneel rechts: de naam in die stijl zelf.
+struct StyleRow: View {
+    let font: CatalogFont
+    let isSelected: Bool
+    let isActive: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let name = font.style.isEmpty ? font.displayName : font.style
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Circle().fill(isSelected ? KColor.signal : .clear).frame(width: 6, height: 6)
+                Group {
+                    if let ns = FontPreview.font(postScriptName: font.postScriptName, family: font.family, covering: name, size: 17) {
+                        Text(name).font(Font(ns))
+                    } else {
+                        Text(name).font(KFont.body(14))
+                    }
+                }
+                .foregroundStyle(isActive ? KColor.ink : KColor.inkMuted)
+                .lineLimit(1)
+                Spacer(minLength: 6)
+                if !isActive { Text(L10n.t("uit", "off")).kText(.caption, KColor.inkMuted) }
+            }
+            .padding(.vertical, 7)
+            .padding(.trailing, 4)
+            .background(hovering ? KColor.hover.opacity(0.5) : .clear)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) { Rectangle().fill(KColor.line).frame(height: 1) }
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 #endif

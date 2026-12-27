@@ -1,12 +1,12 @@
 # Ontwerpregels voor Typesetter
 
-Typesetter heeft sinds 0.18 een eigen look ("rustig licht", richting B): een warm lichtgrijze achtergrond
-(#E6E4DE), witte afgeronde kaarten, grijze pillen en één felle lime (#C6F432). Het logo blijft het app-icoon (zwart
-vlak, "Aa" in Space Grotesk 700, lime stip) met "Typesetter" in Space Grotesk 700. Space Grotesk voor titels en
-getallen, Inter voor de rest. De bouwstenen (knoppen, menu's) komen nog uit het Kinsmen-designsysteem.
+Typesetter heeft sinds 0.19 een eigen look ("werkbank", richting F): warm wit (#FBFAF7), een zachte zijbalk
+(#F0EEE8), dunne lijnen en één felle lime (#C6F432). De letters zelf zijn het beeld; al het andere is rustig.
+Het logo blijft het app-icoon (zwart vlak, "Aa" in Space Grotesk 700, lime stip) met "Typesetter" in Space Grotesk 700.
+Space Grotesk voor titels, Inter voor de rest. De bouwstenen (knoppen, menu's) komen nog uit het Kinsmen-designsysteem.
 De vertaling naar SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, letters, knoppen, menu's),
-`Sources/Typesetter/AppFrame.swift` (het hoofdscherm) en `Sources/Typesetter/ActivityPanel.swift` (overzicht en
-Activiteit). Gebruik in de schermen alleen wat daar staat.
+`Sources/Typesetter/AppFrame.swift` (zijbalk, velden, menuknoppen) en `Sources/Typesetter/ActivityPanel.swift`
+(Onlangs). Gebruik in de schermen alleen wat daar staat.
 
 ## Vaste regels
 
@@ -23,15 +23,16 @@ Activiteit). Gebruik in de schermen alleen wat daar staat.
    als er maar één team is.
 9. **Instellingen en andere brede pagina's** vullen het paneel: in een breed venster twee kolommen naast elkaar.
 10. **Een keuzelijst als licht/donker** (`KSegmented`) krijgt pictogrammen als die bestaan.
-3. **Het hoofdscherm is `AppFrameView`**: geen zijbalk. Bovenin (`TopBar`) het logo en de hoofdonderdelen als pillen
-   (`NavPill`: gekozen wit met een zachte schaduw, anders grijs `KColor.pill`), rechts Instellingen als pictogram.
-   Bij weinig plek valt eerst de naam naast het logo weg, daarna de tekst in de pillen.
-4. **Daaronder `SubBar`**: de onderdelen van het gekozen hoofdonderdeel als `SubPill` (gekozen inkt, anders wit, met
-   aantal), rechts zoeken en de sync-status. Licht/donker staat in Instellingen.
-5. **Een pagina** begint met een titel in Space Grotesk 28. Lijsten zijn losse witte kaarten (hoeken 24, 8 punten
-   ertussen), niet één kaart met lijnen. Bij Alle fonts en Mijn fonts staat bovenaan het overzicht
-   (`LibraryOverview`): deze Mac en een vlak per soort, groot naar klein, het grootste in lime. Rechts staat
-   Activiteit (`ActivityPanel`) zolang er geen font gekozen is.
+3. **Het hoofdscherm is `AppFrameView`**: links de zijbalk (`Sidebar`, 228 breed) met één lijst van `SidebarRow`s
+   (pictogram, naam, aantal; gekozen is een wit vlak met een zachte schaduw), kopjes voor Teams, Klanten en
+   Collecties, en onderaan Problemen, Uitgezet, Prullenbak, Instellingen en de sync (`SyncFooter`). Rechts de pagina.
+   Elk deel krijgt een vaste breedte, zodat niets het scherm breder maakt dan het venster.
+4. **Velden en keuzes** zijn zachte vlakken zonder rand (`KField`, `KSearchField`); een keuze uit een rijtje is een
+   menuknop (`KindMenu`, `SizeMenu`, via `KLabelMenu`), geen rij knoppen.
+5. **Een pagina** begint met een titel in Space Grotesk 26 met het aantal in gewone grijze tekst. De bibliotheek is
+   een lijst met dunne lijnen (geen kaarten); het gekozen font ligt op een zacht vlak. Per font blijven delen,
+   exporteren, vergelijken, ••• en aan/uit op vaste plekken. Rechts staat het gekozen font groot (`FontDetailPanel`:
+   "Ag", naam, Delen met team en Exporteren, de stijlen elk in hun eigen letter); zonder keuze staat daar Onlangs.
 6. **Accentkleur** (`KColor.signal`) alleen voor de hoofdactie op een scherm en voor de stip van de gekozen regel.
 7. **Geen eigen kleuren of maten** in de schermen: voeg ze eerst toe aan `Theme.swift` of `AppFrame.swift`, met de
    naam uit `theme.css`.
@@ -47,6 +48,7 @@ Activiteit). Gebruik in de schermen alleen wat daar staat.
     tussen de rustige knoppen.
 14. **Een korte bevestiging is een kleine melding onderin** (een pil met een vinkje), geen groot vlak bovenin. Die
     verdwijnt na een paar seconden vanzelf; een fout blijft wat langer staan en kan met het kruisje dicht.
-15. **Een schakelaar die aan staat** is donker met een lime knop (`KSwitch`).
-16. **Iets dat de gebruiker deed of dat binnenkwam** (toevoegen, sync, delen, uit- of aanzetten) komt in Activiteit
+15. **Een schakelaar die aan staat** is donker met een lime knop (`KSwitch`). Labels bij een font (bron, klant,
+    Variabel) zijn gewone tekst, geen vlakjes.
+16. **Iets dat de gebruiker deed of dat binnenkwam** (toevoegen, sync, delen, uit- of aanzetten) komt in Onlangs
     (`ActivityStore.shared.record`). Een eerste sync telt niet mee.

@@ -13,27 +13,22 @@ import SwiftUI
 // MARK: - Kleuren (laag 1: tokens)
 
 enum KColor {
-    // Typesetters eigen look (richting B, "rustig licht"): warm lichtgrijs, witte kaarten, grijze pillen en één
-    // felle lime. In donker dezelfde opbouw, omgekeerd.
-    static let page = dynamic(light: 0xE6E4DE, dark: 0x141413)
+    // Typesetters eigen look (richting F, "werkbank"): warm wit, een zachte zijbalk, dunne lijnen en één felle lime.
+    // De letters zelf zijn het beeld; de rest is rustig. In donker dezelfde opbouw, omgekeerd.
+    static let page = dynamic(light: 0xFBFAF7, dark: 0x161615)
     static let card = dynamic(light: 0xFFFFFF, dark: 0x1F1F1D)
-    static let raise = dynamic(light: 0xF1F0EB, dark: 0x282826)
-    static let ink = dynamic(light: 0x1E1E1E, dark: 0xF2F2EE)
-    static let inkMuted = dynamic(light: 0x5C5C59, dark: 0xA3A3A0)
-    static let line = dynamic(light: 0xD9D7D0, dark: 0x34342F)
-    /// Een pil die niet gekozen is (bovenin de navigatie).
-    static let pill = dynamic(light: 0xDAD8D1, dark: 0x2B2B28)
+    static let raise = dynamic(light: 0xF0EEE8, dark: 0x272725)
+    static let ink = dynamic(light: 0x18181A, dark: 0xF2F2EE)
+    static let inkMuted = dynamic(light: 0x6B6861, dark: 0xA3A3A0)
+    static let line = dynamic(light: 0xE4E1DA, dark: 0x31302D)
+    /// De zijbalk.
+    static let sidebar = dynamic(light: 0xF0EEE8, dark: 0x1C1C1A)
+    /// Een veld (zoeken, voorbeeldtekst) op de pagina.
+    static let field = dynamic(light: 0xF0EEE8, dark: 0x252523)
     /// Een schakelaar die aan staat: donker, met een lime knop.
-    static let switchOn = dynamic(light: 0x1E1E1E, dark: 0x3A3A37)
-    /// De grijze vlakken van het overzicht (van donker naar licht).
-    static let blocks: [Color] = [
-        dynamic(light: 0x9B9B98, dark: 0x3E3E3A),
-        dynamic(light: 0xAEAEAB, dark: 0x363632),
-        dynamic(light: 0xC0C0BD, dark: 0x30302D),
-        dynamic(light: 0xCFCECA, dark: 0x2A2A27),
-    ]
+    static let switchOn = dynamic(light: 0x18181A, dark: 0x3A3A37)
     /// De achtergrond van het venster, voor AppKit.
-    static let nsPage = NSColor(name: nil) { isDark($0) ? nsColor(0x141413) : nsColor(0xE6E4DE) }
+    static let nsPage = NSColor(name: nil) { isDark($0) ? nsColor(0x161615) : nsColor(0xFBFAF7) }
 
     /// Accentkleur (in het pakket `--signal`): alleen voor de hoofdactie.
     static let signal = dynamic(light: 0xC6F432, dark: 0xC6F432)
@@ -90,7 +85,7 @@ enum KColor {
     /// Kaartkleur met een beetje inkt erdoor (`--surface-hover`, `--surface-press`).
     private static func mixedDynamic(card amount: CGFloat) -> Color {
         Color(nsColor: NSColor(name: nil) {
-            isDark($0) ? mix(0x1F1F1D, 0xF2F2EE, amount) : mix(0xFFFFFF, 0x1E1E1E, amount)
+            isDark($0) ? mix(0x1F1F1D, 0xF2F2EE, amount) : mix(0xFFFFFF, 0x18181A, amount)
         })
     }
 }
@@ -354,10 +349,11 @@ struct KSearchField: View {
                     .foregroundStyle(KColor.inkMuted)
             }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 40)
-        .background(Capsule().fill(KColor.card))
-        .overlay(Capsule().strokeBorder(focused ? KColor.ink.opacity(0.45) : hovering ? KColor.ink.opacity(0.25) : KColor.line, lineWidth: 1))
+        .padding(.horizontal, 12)
+        .frame(height: 38)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(KColor.field))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(focused ? KColor.ink.opacity(0.35) : hovering ? KColor.ink.opacity(0.12) : .clear, lineWidth: 1))
         .onHover { hovering = $0 }
     }
 }

@@ -3,9 +3,9 @@ import AppKit
 import SwiftUI
 import TypesetterCore
 
-// Het hoofdscherm in Typesetters eigen look (richting B, "rustig licht"): geen zijbalk maar bovenin het logo en de
-// hoofdonderdelen als pillen; daaronder de onderdelen van dat deel (ook pillen), zoeken en de sync.
-// Het logo is het app-icoon (Aa in Space Grotesk met de lime stip) met "Typesetter" in Space Grotesk.
+// Het hoofdscherm in Typesetters eigen look (richting F, "werkbank"): links een zachte zijbalk met één lijst
+// (pictogram, naam, aantal), rechts de pagina op warm wit. Het logo is het app-icoon (Aa in Space Grotesk met de
+// lime stip) met "Typesetter" in Space Grotesk.
 
 /// Licht, donker of zoals macOS. Geldt voor de hele app.
 enum AppAppearance: String {
@@ -28,56 +28,26 @@ enum AppAppearance: String {
     }
 }
 
-/// De hoofdonderdelen bovenin.
-enum NavArea: Hashable {
-    case library, teams, clients, collections, google, upkeep, settings
-
-    static func of(page: AppPage, scope: CatalogFilter.Scope) -> NavArea {
-        switch page {
-        case .team, .addTeam: return .teams
-        case .settings: return .settings
-        case .trash: return .upkeep
-        case .googleFonts: return .google
-        case .library:
-            switch scope {
-            case .client: return .clients
-            case .collection: return .collections
-            case .problems, .disabled: return .upkeep
-            default: return .library
-            }
-        }
-    }
-}
-
-/// Bovenbalk, onderdelenbalk en de pagina.
+/// Zijbalk en pagina. Elk deel krijgt een vaste breedte, zodat niets het scherm breder kan maken dan het venster.
 struct AppFrameView<Content: View>: View {
     @Binding var filter: CatalogFilter
     @Binding var page: AppPage
     @ViewBuilder let content: Content
 
-    // Elke rij krijgt precies de breedte van het venster. Zo kan niets het scherm breder maken dan het venster
-    // (dan schoof alles naar links en rechts buiten beeld); wat niet past, valt rechts weg binnen die rij.
+    static var sidebarWidth: CGFloat { 228 }
+
     var body: some View {
         GeometryReader { geometry in
-            let width = geometry.size.width
-            VStack(spacing: 0) {
-                // Links ruimte voor de knoppen van het venster (sluiten, verkleinen, vergroten).
-                TopBar(filter: $filter, page: $page)
-                    .padding(.leading, 86)
-                    .padding(.trailing, 24)
-                    .padding(.top, 12)
-                    .frame(width: width, height: 70, alignment: .leading)
-                SubBar(filter: $filter, page: $page, wide: width >= 1100)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 4)
-                    .padding(.bottom, 14)
-                    .frame(width: width, alignment: .leading)
+            let side = Self.sidebarWidth
+            HStack(spacing: 0) {
+                Sidebar(filter: $filter, page: $page)
+                    .frame(width: side, height: geometry.size.height)
+                    .background(KColor.sidebar)
                 content
-                    .frame(width: width, alignment: .topLeading)
-                    .frame(maxHeight: .infinity)
+                    .frame(width: max(0, geometry.size.width - side), height: geometry.size.height, alignment: .topLeading)
+                    .clipped()
             }
-            .frame(width: width, height: geometry.size.height, alignment: .topLeading)
-            .clipped()
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
         }
         .background(KColor.page)
         .ignoresSafeArea()
@@ -86,303 +56,341 @@ struct AppFrameView<Content: View>: View {
 
 /// Het logo: het app-icoon en "Typesetter".
 struct AppBrand: View {
-    var showName = true
-
     var body: some View {
-        HStack(spacing: 11) {
+        HStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 42, height: 42)
-            if showName {
-                Text("Typesetter")
-                    .font(KFont.display(20, weight: 700))
-                    .tracking(-0.4)
-                    .foregroundStyle(KColor.ink)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
+                .frame(width: 34, height: 34)
+            Text("Typesetter")
+                .font(KFont.display(17, weight: 700))
+                .tracking(-0.3)
+                .foregroundStyle(KColor.ink)
+                .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Typesetter")
     }
 }
 
-/// Bovenin: logo, de hoofdonderdelen als pillen, en instellingen. Is er te weinig plek, dan eerst zonder de naam
-/// naast het logo, daarna alleen pictogrammen.
-struct TopBar: View {
+/// De zijbalk: één lijst met de bibliotheek, Google Fonts, teams, klanten en collecties; onderaan onderhoud,
+/// instellingen en de sync.
+struct Sidebar: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var catalog: FontCatalog
     @Binding var filter: CatalogFilter
     @Binding var page: AppPage
 
-    private var area: NavArea { NavArea.of(page: page, scope: filter.scope) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Ruimte voor de knoppen van het venster (sluiten, verkleinen, vergroten).
+            AppBrand()
+                .padding(.leading, 6)
+                .padding(.top, 46)
+                .padding(.bottom, 18)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) { sections }
+                    .padding(.bottom, 12)
+            }
+            .scrollIndicators(.never)
+            VStack(alignment: .leading, spacing: 2) {
+                if !catalog.issues.isEmpty {
+                    SidebarRow(icon: "exclamationmark.triangle", title: L10n.t("Problemen", "Problems"), count: catalog.issues.count,
+                               isOn: isScope(.problems), warning: true) { show(.problems) }
+                }
+                let off = count { !$0.active }
+                if off > 0 {
+                    SidebarRow(icon: "moon", title: L10n.t("Uitgezet", "Turned off"), count: off, isOn: isScope(.disabled)) { show(.disabled) }
+                }
+                SidebarRow(icon: "trash", title: L10n.t("Prullenbak", "Trash"),
+                           count: coordinator.trash.isEmpty ? nil : coordinator.trash.count, isOn: page == .trash) { page = .trash }
+                SidebarRow(icon: "gearshape", title: L10n.t("Instellingen", "Settings"), isOn: page == .settings) { page = .settings }
+                SyncFooter()
+                    .padding(.top, 10)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private var sections: some View {
+        SidebarRow(icon: "textformat", title: L10n.t("Alle fonts", "All fonts"), count: catalog.fonts.count, isOn: isScope(.all)) { show(.all) }
+        SidebarRow(icon: "person", title: L10n.t("Mijn fonts", "My fonts"), count: count { $0.source == .mine },
+                   isOn: isScope(.source(.mine))) { show(.source(.mine)) }
+        if !coordinator.teams.isEmpty {
+            SidebarRow(icon: "person.2", title: L10n.t("Teamfonts", "Team fonts"), count: count { !$0.teamIDs.isEmpty },
+                       isOn: isScope(.team(nil))) { show(.team(nil)) }
+        }
+        SidebarRow(icon: "apple.logo", title: L10n.t("Systeem", "System"), count: count { $0.source == .system },
+                   isOn: isScope(.source(.system))) { show(.source(.system)) }
+        let adobe = count { $0.source == .adobe }
+        if adobe > 0 {
+            SidebarRow(icon: "a.square", title: "Adobe Fonts", count: adobe, isOn: isScope(.source(.adobe))) { show(.source(.adobe)) }
+        }
+        let other = count { $0.source == .other }
+        if other > 0 {
+            SidebarRow(icon: "tray", title: L10n.t("Overig", "Other"), count: other, isOn: isScope(.source(.other))) { show(.source(.other)) }
+        }
+        SidebarRow(icon: "globe", title: "Google Fonts", isOn: page == .googleFonts) { page = .googleFonts }
+
+        SidebarHeading(L10n.t("Teams", "Teams"))
+        ForEach(coordinator.teams) { team in
+            SidebarRow(icon: team.available ? "person.2" : "folder.badge.questionmark", title: team.name, count: team.fonts.count,
+                       isOn: page == .team(team.teamID)) { page = .team(team.teamID) }
+        }
+        SidebarRow(icon: "plus", title: coordinator.teams.isEmpty ? L10n.t("Team toevoegen", "Add a team") : L10n.t("Nog een team", "Another team"),
+                   isOn: page == .addTeam, quiet: true) {
+            if coordinator.teams.isEmpty { page = .addTeam } else { coordinator.chooseTeamFolder() }
+        }
+
+        let clients = Array(Set(catalog.fonts.compactMap(\.client))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        if !clients.isEmpty {
+            SidebarHeading(L10n.t("Klanten", "Clients"))
+            ForEach(clients, id: \.self) { client in
+                SidebarRow(icon: "folder", title: client, count: count { $0.client == client }, isOn: isScope(.client(client))) {
+                    show(.client(client))
+                }
+            }
+        }
+
+        let collections = (coordinator.report?.collections ?? [:]).sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+        if !collections.isEmpty {
+            SidebarHeading(L10n.t("Collecties", "Collections"))
+            ForEach(collections, id: \.key) { entry in
+                let scope = CatalogFilter.Scope.collection(name: entry.key, members: entry.value)
+                SidebarRow(icon: "square.stack", title: entry.key, count: count { CatalogFilter(scope: scope).matches($0) },
+                           isOn: isScope(scope)) { show(scope) }
+            }
+        }
+    }
+
+    private func isScope(_ scope: CatalogFilter.Scope) -> Bool { page == .library && filter.scope == scope }
+
+    private func show(_ scope: CatalogFilter.Scope) {
+        filter.scope = scope
+        page = .library
+    }
+
+    private func count(_ predicate: (CatalogFont) -> Bool) -> Int { catalog.fonts.filter(predicate).count }
+}
+
+/// Een kopje in de zijbalk.
+struct SidebarHeading: View {
+    let title: String
+    init(_ title: String) { self.title = title }
 
     var body: some View {
-        HStack(spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) {
-                    AppBrand()
-                    Spacer(minLength: 16)
-                    pills(labels: true)
-                }
-                HStack(spacing: 14) {
-                    AppBrand(showName: false)
-                    Spacer(minLength: 12)
-                    pills(labels: true)
-                }
-                HStack(spacing: 14) {
-                    AppBrand(showName: false)
-                    Spacer(minLength: 12)
-                    pills(labels: false)
-                }
-            }
-            NavPill(icon: "gearshape", title: L10n.t("Instellingen", "Settings"), isOn: area == .settings, showLabel: false) {
-                page = .settings
-            }
-        }
-    }
-
-    private var clients: [String] {
-        Array(Set(catalog.fonts.compactMap(\.client))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    }
-
-    private var collections: [(key: String, value: [String])] {
-        (coordinator.report?.collections ?? [:]).sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-    }
-
-    private func pills(labels: Bool) -> some View {
-        HStack(spacing: 8) {
-            NavPill(icon: "textformat", title: L10n.t("Bibliotheek", "Library"), isOn: area == .library, showLabel: labels) {
-                if area != .library { filter.scope = .all }
-                page = .library
-            }
-            NavPill(icon: "person.2", title: L10n.t("Teams", "Teams"), isOn: area == .teams, showLabel: labels) {
-                page = coordinator.teams.first.map { .team($0.teamID) } ?? .addTeam
-            }
-            if let first = clients.first {
-                NavPill(icon: "folder", title: L10n.t("Klanten", "Clients"), isOn: area == .clients, showLabel: labels) {
-                    filter.scope = .client(first)
-                    page = .library
-                }
-            }
-            if let first = collections.first {
-                NavPill(icon: "square.stack", title: L10n.t("Collecties", "Collections"), isOn: area == .collections, showLabel: labels) {
-                    filter.scope = .collection(name: first.key, members: first.value)
-                    page = .library
-                }
-            }
-            NavPill(icon: "globe", title: "Google Fonts", isOn: area == .google, showLabel: labels) {
-                page = .googleFonts
-            }
-            NavPill(icon: "wrench.adjustable", title: L10n.t("Onderhoud", "Upkeep"), isOn: area == .upkeep, showLabel: labels,
-                    dot: catalog.issues.isEmpty ? nil : KColor.warning) {
-                filter.scope = catalog.issues.isEmpty ? .disabled : .problems
-                page = .library
-            }
-        }
-        .fixedSize()
+        Text(title)
+            .font(KFont.body(12, weight: 500))
+            .foregroundStyle(KColor.inkMuted)
+            .padding(.horizontal, 10)
+            .padding(.top, 18)
+            .padding(.bottom, 4)
     }
 }
 
-/// Een pil bovenin. Gekozen: wit met een zachte schaduw; anders grijs.
-struct NavPill: View {
+/// Een regel in de zijbalk. Gekozen: een wit vlak met een zachte schaduw en vette tekst.
+struct SidebarRow: View {
     let icon: String
     let title: String
+    var count: Int?
     let isOn: Bool
-    var showLabel = true
-    var dot: Color?
+    /// Telling in een waarschuwingskleur (bij Problemen).
+    var warning = false
+    /// Lichter, voor "Team toevoegen".
+    var quiet = false
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 14, weight: .medium))
-                if showLabel {
-                    Text(title).font(KFont.body(14, weight: isOn ? 600 : 500)).lineLimit(1)
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 18)
+                    .foregroundStyle(quiet ? KColor.inkMuted : KColor.ink.opacity(isOn ? 1 : 0.8))
+                Text(title)
+                    .font(KFont.body(14, weight: isOn ? 600 : 400))
+                    .foregroundStyle(quiet ? KColor.inkMuted : KColor.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if let count {
+                    Text(count.formatted())
+                        .font(KFont.body(12, weight: warning ? 600 : 400))
+                        .monospacedDigit()
+                        .foregroundStyle(warning ? KColor.warningInk : KColor.inkMuted)
                 }
             }
-            .foregroundStyle(KColor.ink)
-            .padding(.horizontal, showLabel ? 18 : 0)
-            .frame(width: showLabel ? nil : 44, height: 44)
-            .background(Capsule().fill(isOn ? KColor.card : hovering ? KColor.surfaceHover : KColor.pill))
-            .shadow(color: .black.opacity(isOn ? 0.07 : 0), radius: 8, y: 3)
-            .overlay(alignment: .topTrailing) {
-                if let dot { Circle().fill(dot).frame(width: 8, height: 8).offset(x: -6, y: 6) }
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .background {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(isOn ? KColor.card : hovering ? KColor.hover : .clear)
+                    .shadow(color: .black.opacity(isOn ? 0.06 : 0), radius: 1.5, y: 1)
             }
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(title)
-        .accessibilityLabel(title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
-/// Een onderdeel binnen een hoofdonderdeel (Alle fonts, Mijn fonts…). Gekozen: inkt; anders wit.
-struct SubPill: View {
-    let title: String
-    var icon: String?
-    var count: Int?
-    let isOn: Bool
-    var warning = false
-    let action: () -> Void
+/// Onderaan de zijbalk: of alles gesynct is, met de knop om nu te syncen.
+struct SyncFooter: View {
+    @EnvironmentObject private var coordinator: SyncCoordinator
+    @EnvironmentObject private var catalog: FontCatalog
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(KColor.line).frame(height: 1).padding(.bottom, 10)
+            HStack(spacing: 8) {
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(coordinator.statusIsBad ? KColor.danger : coordinator.phase == .syncing ? KColor.inkMuted : KColor.successInk)
+                            .frame(width: 7, height: 7)
+                        Text(coordinator.statusText)
+                            .font(KFont.body(12))
+                            .foregroundStyle(coordinator.statusIsBad ? KColor.dangerInk : KColor.inkMuted)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 4)
+                Button {
+                    coordinator.syncNow(manual: true)
+                    catalog.reload()
+                } label: {
+                    Group {
+                        if coordinator.phase == .syncing || catalog.loading {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 12, weight: .medium))
+                        }
+                    }
+                    .foregroundStyle(KColor.ink)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(coordinator.phase == .noICloud)
+                .help(L10n.t("Sync nu en lees de fonts opnieuw in", "Sync now and read fonts again"))
+            }
+            .padding(.horizontal, 10)
+        }
+    }
+}
+
+/// Een knop met eigen inhoud (bijvoorbeeld "Elke soort ▾") die een Kinsmen-menu opent.
+struct KLabelMenu<Label: View, Content: View>: View {
+    let help: String
+    @ViewBuilder let label: () -> Label
+    @ViewBuilder let content: () -> Content
+    @State private var open = false
+
+    init(help: String, @ViewBuilder label: @escaping () -> Label, @ViewBuilder content: @escaping () -> Content) {
+        self.help = help
+        self.label = label
+        self.content = content
+    }
+
+    var body: some View {
+        Button { open.toggle() } label: { label() }
+            .buttonStyle(.plain)
+            .help(help)
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                KMenuPanel(close: { open = false }, content: content)
+            }
+    }
+}
+
+/// Een veld op de pagina (zoeken, voorbeeldtekst): een zacht vlak zonder rand; met focus een dunne lijn.
+struct KField: View {
+    let systemImage: String
+    let placeholder: String
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(KColor.inkMuted)
+            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(KColor.inkMuted))
+                .textFieldStyle(.plain)
+                .font(KFont.body(14))
+                .foregroundStyle(KColor.ink)
+                .focused($focused)
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(KColor.inkMuted)
+                    .help(L10n.t("Leegmaken", "Clear"))
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 38)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(KColor.field))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(focused ? KColor.ink.opacity(0.35) : .clear, lineWidth: 1))
+    }
+}
+
+/// "Elke soort ▾": kies welke soort fonts je ziet.
+struct KindMenu: View {
+    @Binding var kind: FontKind?
+    var kinds: [FontKind] = [.sans, .serif, .mono, .script, .display, .symbol]
+
+    var body: some View {
+        KLabelMenu(help: L10n.t("Kies een soort", "Choose a kind")) {
+            MenuLabel(text: kind.map(KindChips.title) ?? L10n.t("Elke soort", "Every kind"), isActive: kind != nil)
+        } content: {
+            KMenuButton(L10n.t("Elke soort", "Every kind")) { kind = nil }
+            KMenuDivider()
+            ForEach(kinds, id: \.self) { value in
+                KMenuButton(KindChips.title(value)) { kind = value }
+            }
+        }
+    }
+}
+
+/// "32 pt ▾": hoe groot de voorbeelden zijn.
+struct SizeMenu: View {
+    @Binding var size: Double
+    var sizes: [Double] = [18, 24, 32, 40, 56, 72, 96]
+
+    var body: some View {
+        KLabelMenu(help: L10n.t("Grootte van de voorbeelden", "Size of the samples")) {
+            MenuLabel(text: "\(Int(size)) pt", isActive: false)
+        } content: {
+            ForEach(sizes, id: \.self) { value in
+                KMenuButton("\(Int(value)) pt") { size = value }
+            }
+        }
+    }
+}
+
+/// Wat er op een menuknop staat: tekst en een pijltje, op een zacht vlak.
+struct MenuLabel: View {
+    let text: String
+    var isActive = false
     @State private var hovering = false
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                if let icon { Image(systemName: icon).font(.system(size: 12, weight: .semibold)) }
-                Text(title).font(KFont.body(13, weight: isOn ? 600 : 500)).lineLimit(1)
-                if let count {
-                    Text(count.formatted())
-                        .font(KFont.body(12, weight: 500))
-                        .monospacedDigit()
-                        .foregroundStyle(warning && count > 0 ? (isOn ? KColor.signal : KColor.warningInk)
-                                         : isOn ? KColor.page.opacity(0.75) : KColor.inkMuted)
-                }
-            }
-            .foregroundStyle(isOn ? KColor.page : KColor.ink)
-            .padding(.horizontal, 16)
-            .frame(height: 38)
-            .background(Capsule().fill(isOn ? KColor.ink : hovering ? KColor.surfaceHover : KColor.card))
-            .contentShape(Capsule())
+        HStack(spacing: 6) {
+            Text(text).font(KFont.body(13, weight: isActive ? 600 : 500)).lineLimit(1)
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(KColor.inkMuted)
         }
-        .buttonStyle(.plain)
+        .foregroundStyle(KColor.ink)
+        .padding(.horizontal, 12)
+        .frame(height: 38)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hovering ? KColor.field.opacity(0.7) : KColor.field))
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .fixedSize()
         .onHover { hovering = $0 }
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
-/// Onder de bovenbalk: de onderdelen van het gekozen hoofdonderdeel, zoeken en de sync.
-struct SubBar: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    @EnvironmentObject private var catalog: FontCatalog
-    @Binding var filter: CatalogFilter
-    @Binding var page: AppPage
-    /// Breed venster: zoekveld breder en de sync-status met tekst.
-    var wide = true
-
-    private var area: NavArea { NavArea.of(page: page, scope: filter.scope) }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            // De onderdelen schuiven als ze niet passen; ze maken de rij nooit breder.
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) { items }
-                    .padding(.vertical, 2)
-            }
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            KSearchField(placeholder: L10n.t("Zoek op naam, familie of klant", "Search name, family or client"), text: $filter.search)
-                .frame(width: wide ? 260 : 200)
-            SyncStatus(showText: wide)
-                .fixedSize()
-        }
-        .frame(height: 42)
-    }
-
-    @ViewBuilder
-    private var items: some View {
-        switch area {
-        case .library:
-            scope(.all, L10n.t("Alle fonts", "All fonts"), catalog.fonts.count)
-            scope(.source(.mine), L10n.t("Mijn fonts", "My fonts"), count { $0.source == .mine })
-            if !coordinator.teams.isEmpty {
-                scope(.team(nil), L10n.t("Teamfonts", "Team fonts"), count { !$0.teamIDs.isEmpty })
-            }
-            scope(.source(.system), L10n.t("Systeem", "System"), count { $0.source == .system })
-            scope(.source(.adobe), "Adobe Fonts", count { $0.source == .adobe })
-            scope(.source(.other), L10n.t("Overig", "Other"), count { $0.source == .other })
-        case .teams:
-            ForEach(coordinator.teams) { team in
-                SubPill(title: team.name, icon: team.available ? nil : "folder.badge.questionmark", count: team.fonts.count,
-                        isOn: page == .team(team.teamID)) { page = .team(team.teamID) }
-            }
-            SubPill(title: coordinator.teams.isEmpty ? L10n.t("Team toevoegen", "Add a team") : L10n.t("Nog een team", "Another team"),
-                    icon: "plus", isOn: page == .addTeam) {
-                if coordinator.teams.isEmpty { page = .addTeam } else { coordinator.chooseTeamFolder() }
-            }
-        case .clients:
-            let clients = Array(Set(catalog.fonts.compactMap(\.client))).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-            ForEach(clients, id: \.self) { client in
-                scope(.client(client), client, count { $0.client == client }, icon: "folder")
-            }
-        case .collections:
-            let collections = (coordinator.report?.collections ?? [:]).sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-            ForEach(collections, id: \.key) { entry in
-                let value = CatalogFilter.Scope.collection(name: entry.key, members: entry.value)
-                scope(value, entry.key, count { CatalogFilter(scope: value).matches($0) }, icon: "square.stack")
-            }
-        case .upkeep:
-            SubPill(title: L10n.t("Problemen", "Problems"), icon: "exclamationmark.triangle", count: catalog.issues.count,
-                    isOn: page == .library && filter.scope == .problems, warning: true) {
-                filter.scope = .problems
-                page = .library
-            }
-            scope(.disabled, L10n.t("Uitgezet", "Turned off"), count { !$0.active }, icon: "moon")
-            SubPill(title: L10n.t("Prullenbak", "Trash"), icon: "trash", count: coordinator.trash.count, isOn: page == .trash) {
-                page = .trash
-            }
-        case .google:
-            Text(L10n.t("Gratis fonts van Google, met één klik in je bibliotheek", "Free fonts from Google, one click into your library"))
-                .kText(.small, KColor.inkMuted)
-                .lineLimit(1)
-        case .settings:
-            Text(L10n.t("Hoe Typesetter werkt op deze Mac", "How Typesetter works on this Mac"))
-                .kText(.small, KColor.inkMuted)
-                .lineLimit(1)
-        }
-    }
-
-    private func count(_ predicate: (CatalogFont) -> Bool) -> Int { catalog.fonts.filter(predicate).count }
-
-    private func scope(_ value: CatalogFilter.Scope, _ title: String, _ count: Int, icon: String? = nil) -> some View {
-        SubPill(title: title, icon: icon, count: count, isOn: page == .library && filter.scope == value) {
-            filter.scope = value
-            page = .library
-        }
-    }
-}
-
-/// Hoe de sync ervoor staat, met de knop om nu te syncen. De tekst valt als eerste weg als er geen plek is.
-struct SyncStatus: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-    @EnvironmentObject private var catalog: FontCatalog
-    /// Zonder tekst staat de status in de tooltip van het bolletje.
-    var showText = true
-
-    var body: some View {
-        HStack(spacing: 10) {
-            TimelineView(.periodic(from: .now, by: 30)) { _ in
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(coordinator.statusIsBad ? KColor.danger : coordinator.phase == .syncing ? KColor.inkMuted : KColor.successInk)
-                        .frame(width: 7, height: 7)
-                        .help(coordinator.statusText)
-                    if showText {
-                        Text(coordinator.statusText)
-                            .kText(.small, coordinator.statusIsBad ? KColor.dangerInk : KColor.inkMuted)
-                            .lineLimit(1)
-                            .frame(maxWidth: 180, alignment: .leading)
-                    }
-                }
-            }
-            Button {
-                coordinator.syncNow(manual: true)
-                catalog.reload()
-            } label: {
-                if coordinator.phase == .syncing || catalog.loading {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                }
-            }
-            .buttonStyle(.kinsmen(.outline, .md, iconOnly: true))
-            .disabled(coordinator.phase == .noICloud)
-            .help(L10n.t("Sync nu en lees de fonts opnieuw in", "Sync now and read fonts again"))
-        }
     }
 }
 #endif

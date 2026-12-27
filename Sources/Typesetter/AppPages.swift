@@ -53,6 +53,8 @@ struct SyncBanners: View {
     var showLocalOnly = false
     /// Ruimte eronder, alleen als er iets te melden is.
     var bottomPadding: CGFloat = 0
+    /// Ruimte erboven, alleen als er iets te melden is.
+    var topPadding: CGFloat = 0
 
     private var hasContent: Bool {
         if updater.available != nil && [.available, .downloading, .installing].contains(updater.state) { return true }
@@ -66,7 +68,7 @@ struct SyncBanners: View {
 
     var body: some View {
         if hasContent {
-            content.padding(.bottom, bottomPadding)
+            content.padding(.top, topPadding).padding(.bottom, bottomPadding)
         }
     }
 

@@ -310,13 +310,15 @@ struct GoogleFontsPage: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 12) {
                     Text("Google Fonts")
-                        .font(KFont.display(28, weight: 600))
+                        .font(KFont.display(26, weight: 600))
                         .tracking(-0.6)
                         .foregroundStyle(KColor.ink)
                         .lineLimit(1)
                     if let catalog = store.catalog {
-                        KCountPill(text: L10n.t("\(shown.count) van \(catalog.families.count) families",
-                                                "\(shown.count) of \(catalog.families.count) families"))
+                        Text(L10n.t("\(shown.count) van \(catalog.families.count) families",
+                                    "\(shown.count) of \(catalog.families.count) families"))
+                            .kText(.small, KColor.inkMuted)
+                            .lineLimit(1)
                     }
                 }
                 Text(L10n.t("Gratis fonts, ook voor klantwerk. Toevoegen zet ze in je bibliotheek en ze gaan mee naar je andere Mac.",
@@ -336,39 +338,12 @@ struct GoogleFontsPage: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    Image(systemName: "character.cursor.ibeam").foregroundStyle(KColor.inkMuted)
-                    TextField("", text: $sample)
-                        .textFieldStyle(.plain)
-                        .font(KFont.body(14))
-                        .foregroundStyle(KColor.ink)
-                        .background(alignment: .leading) {
-                            if sample.isEmpty {
-                                Text(L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"))
-                                    .font(KFont.body(14)).foregroundStyle(KColor.inkMuted).lineLimit(1).allowsHitTesting(false)
-                            }
-                        }
-                    if !sample.isEmpty {
-                        Button { sample = "" } label: { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(KColor.inkMuted)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 40)
-                .background(Capsule().fill(KColor.card))
-                .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
-                HStack(spacing: 8) {
-                    Image(systemName: "textformat.size").foregroundStyle(KColor.inkMuted)
-                    Slider(value: $size, in: 14...96).frame(width: 110).controlSize(.small)
-                    Text("\(Int(size)) pt").kText(.caption, KColor.inkMuted).monospacedDigit().frame(width: 40, alignment: .trailing)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 40)
-                .background(Capsule().fill(KColor.card))
-                .overlay(Capsule().strokeBorder(KColor.line, lineWidth: 1))
-                .fixedSize()
+            HStack(spacing: 8) {
+                KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoek in Google Fonts", "Search Google Fonts"), text: $search)
+                    .frame(minWidth: 140)
+                KField(systemImage: "character.cursor.ibeam", placeholder: L10n.t("Voorbeeldtekst", "Sample text"), text: $sample)
+                    .frame(minWidth: 120, maxWidth: 220)
+                SizeMenu(size: $size, sizes: [18, 24, 36, 48, 64, 96])
             }
             // Soorten en volgorde naast elkaar; past dat niet, dan onder elkaar.
             ViewThatFits(in: .horizontal) {
