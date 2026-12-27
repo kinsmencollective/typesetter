@@ -346,58 +346,24 @@ struct KField: View {
     }
 }
 
-/// "Elke soort ▾": kies welke soort fonts je ziet.
-struct KindMenu: View {
-    @Binding var kind: FontKind?
-    var kinds: [FontKind] = [.sans, .serif, .mono, .script, .display, .symbol]
-
-    var body: some View {
-        KLabelMenu(help: L10n.t("Kies een soort", "Choose a kind")) {
-            MenuLabel(text: kind.map(KindChips.title) ?? L10n.t("Elke soort", "Every kind"), isActive: kind != nil)
-        } content: {
-            KMenuButton(L10n.t("Elke soort", "Every kind")) { kind = nil }
-            KMenuDivider()
-            ForEach(kinds, id: \.self) { value in
-                KMenuButton(KindChips.title(value)) { kind = value }
-            }
-        }
-    }
-}
-
-/// "32 pt ▾": hoe groot de voorbeelden zijn.
-struct SizeMenu: View {
+/// De grootte van de voorbeelden: een schuifje met het aantal punten.
+struct SizeSlider: View {
     @Binding var size: Double
-    var sizes: [Double] = [18, 24, 32, 40, 56, 72, 96]
+    var range: ClosedRange<Double> = 14...120
 
     var body: some View {
-        KLabelMenu(help: L10n.t("Grootte van de voorbeelden", "Size of the samples")) {
-            MenuLabel(text: "\(Int(size)) pt", isActive: false)
-        } content: {
-            ForEach(sizes, id: \.self) { value in
-                KMenuButton("\(Int(value)) pt") { size = value }
-            }
+        HStack(spacing: 8) {
+            Image(systemName: "textformat.size").font(.system(size: 12, weight: .medium)).foregroundStyle(KColor.inkMuted)
+            Slider(value: $size, in: range).frame(width: 110).controlSize(.small).tint(KColor.ink)
+            Text("\(Int(size)) pt").font(KFont.body(12)).monospacedDigit().foregroundStyle(KColor.inkMuted)
+                .frame(width: 40, alignment: .trailing)
         }
-    }
-}
-
-/// Wat er op een menuknop staat: tekst en een pijltje, op een zacht vlak.
-struct MenuLabel: View {
-    let text: String
-    var isActive = false
-    @State private var hovering = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(text).font(KFont.body(13, weight: isActive ? 600 : 500)).lineLimit(1)
-            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(KColor.inkMuted)
-        }
-        .foregroundStyle(KColor.ink)
         .padding(.horizontal, 12)
         .frame(height: 38)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hovering ? KColor.field.opacity(0.7) : KColor.field))
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(KColor.field))
         .fixedSize()
-        .onHover { hovering = $0 }
+        .help(L10n.t("Grootte van de voorbeelden", "Size of the samples"))
     }
 }
+
 #endif

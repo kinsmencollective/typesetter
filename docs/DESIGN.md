@@ -27,12 +27,15 @@ De vertaling naar SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, le
    (pictogram, naam, aantal; gekozen is een wit vlak met een zachte schaduw), kopjes voor Teams, Klanten en
    Collecties, en onderaan Problemen, Uitgezet, Prullenbak, Instellingen en de sync (`SyncFooter`). Rechts de pagina.
    Elk deel krijgt een vaste breedte, zodat niets het scherm breder maakt dan het venster.
-4. **Velden en keuzes** zijn zachte vlakken zonder rand (`KField`, `KSearchField`); een keuze uit een rijtje is een
-   menuknop (`KindMenu`, `SizeMenu`, via `KLabelMenu`), geen rij knoppen.
+4. **Velden en keuzes** zijn zachte vlakken zonder rand (`KField`, `KSearchField`). Zoeken staat klein in de kop,
+   links van "Fonts toevoegen"; de voorbeeldtekst krijgt de ruimte. Soorten zijn losse knoppen (`KindChips`), de grootte
+   een schuifje (`SizeSlider`).
 5. **Een pagina** begint met een titel in Space Grotesk 26 met het aantal in gewone grijze tekst. De bibliotheek is
    een lijst met dunne lijnen (geen kaarten); het gekozen font ligt op een zacht vlak. Per font blijven delen,
-   exporteren, vergelijken, ••• en aan/uit op vaste plekken. Rechts staat het gekozen font groot (`FontDetailPanel`:
-   "Ag", naam, Delen met team en Exporteren, de stijlen elk in hun eigen letter); zonder keuze staat daar Onlangs.
+   exporteren, vergelijken, ••• en aan/uit op vaste plekken; kan iets niet (bij systeemfonts), dan staat het knopje er
+   grijs. Rechts staat het gekozen font groot (`FontDetailPanel`:
+   "Ag" in een vak van vaste hoogte, naam, Delen met team en Exporteren, de stijlen elk in hun eigen letter, Op deze Mac);
+   bij elk font dezelfde opbouw, zodat niets verspringt. Zonder keuze staat daar Onlangs.
 6. **Accentkleur** (`KColor.signal`) alleen voor de hoofdactie op een scherm en voor de stip van de gekozen regel.
 7. **Geen eigen kleuren of maten** in de schermen: voeg ze eerst toe aan `Theme.swift` of `AppFrame.swift`, met de
    naam uit `theme.css`.

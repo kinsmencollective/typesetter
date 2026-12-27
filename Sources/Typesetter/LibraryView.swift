@@ -166,7 +166,7 @@ struct LibraryView: View {
         let families = filter.apply(catalog.fonts)
         return GeometryReader { outer in
             let wide = outer.size.width >= 740
-            let inspectorWidth: CGFloat = outer.size.width >= 1000 ? 340 : 300
+            let inspectorWidth: CGFloat = outer.size.width >= 1100 ? 380 : outer.size.width >= 900 ? 340 : 300
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
                     cardHeader(families)
@@ -296,6 +296,9 @@ struct LibraryView: View {
                 }
             }
             Spacer(minLength: 12)
+            KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoeken", "Search"), text: $filter.search)
+                .frame(minWidth: 120, maxWidth: 240)
+                .help(L10n.t("Zoek op naam, familie of klant", "Search name, family or client"))
             Button { coordinator.installFonts() } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(KColor.signal)
@@ -329,18 +332,27 @@ struct LibraryView: View {
 
     // MARK: Werkbalk
 
-    /// Zoeken, je eigen voorbeeldtekst, de soort en de grootte: één rustige regel.
+    /// Je eigen voorbeeldtekst groot, dan de soort en de grootte als losse knoppen. Past het niet op één regel,
+    /// dan komen de soorten eronder.
     private func toolbar(search: Bool) -> some View {
-        HStack(spacing: 8) {
-            if search {
-                KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoek op naam, familie of klant", "Search name, family or client"),
-                       text: $filter.search)
-                    .frame(minWidth: 140)
+        let sampleField = KField(systemImage: "character.cursor.ibeam",
+                                 placeholder: L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"), text: $sample)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                sampleField.frame(minWidth: 220)
+                if search { KindChips(kind: $filter.kind) }
+                SizeSlider(size: $size)
             }
-            KField(systemImage: "character.cursor.ibeam", placeholder: L10n.t("Voorbeeldtekst", "Sample text"), text: $sample)
-                .frame(minWidth: 120, maxWidth: search ? CGFloat(220) : CGFloat.infinity)
-            if search { KindMenu(kind: $filter.kind) }
-            SizeMenu(size: $size)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    sampleField.frame(minWidth: 160)
+                    SizeSlider(size: $size)
+                }
+                if search {
+                    ScrollView(.horizontal) { KindChips(kind: $filter.kind) }
+                        .scrollIndicators(.never)
+                }
+            }
         }
     }
 
@@ -529,8 +541,7 @@ struct KChip: View {
                 .foregroundStyle(isOn ? KColor.page : KColor.ink)
                 .padding(.horizontal, 14)
                 .frame(height: 32)
-                .background(Capsule().fill(isOn ? KColor.ink : hovering ? KColor.surfaceHover : KColor.card))
-                .overlay(Capsule().strokeBorder(isOn ? KColor.ink : KColor.line, lineWidth: 1))
+                .background(Capsule().fill(isOn ? KColor.ink : hovering ? KColor.raise : KColor.field))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -629,11 +640,19 @@ struct ActiveSwitch: View {
     let keys: [String]
 
     var body: some View {
-        KSwitch(isOn: Binding(get: { isOn }, set: { on in
-            Task { await catalog.setActive(keys, on, coordinator: coordinator) }
-        }))
-        .help(isOn ? L10n.t("Aan: staat in je apps. Klik om uit te zetten op deze Mac.", "On: in your apps. Click to turn off on this Mac.")
-              : L10n.t("Uit op deze Mac. Klik om weer aan te zetten.", "Off on this Mac. Click to turn back on."))
+        if keys.isEmpty {
+            // Systeemfonts en Adobe Fonts: macOS of Creative Cloud regelt die. Het knopje staat er wel, grijs.
+            KSwitch(isOn: .constant(isOn))
+                .disabled(true)
+                .help(L10n.t("Dit font regelt macOS of een andere app; Typesetter kan het niet uitzetten.",
+                             "macOS or another app manages this font; Typesetter can't turn it off."))
+        } else {
+            KSwitch(isOn: Binding(get: { isOn }, set: { on in
+                Task { await catalog.setActive(keys, on, coordinator: coordinator) }
+            }))
+            .help(isOn ? L10n.t("Aan: staat in je apps. Klik om uit te zetten op deze Mac.", "On: in your apps. Click to turn off on this Mac.")
+                  : L10n.t("Uit op deze Mac. Klik om weer aan te zetten.", "Off on this Mac. Click to turn back on."))
+        }
     }
 }
 
@@ -791,7 +810,7 @@ struct LibraryFamilyRow: View {
             }
             FamilyRowSlots.trailing(compare: CompareToggle(isOn: compare.contains(family.representative.id), disabled: compare.isFull) {
                 compare.toggle(family.representative.id)
-            }, switch: managed ? ActiveSwitch(isOn: active, keys: family.managedKeys) : nil)
+            }, switch: ActiveSwitch(isOn: active, keys: family.managedKeys))
         }
     }
 
@@ -853,7 +872,7 @@ struct LibraryFontRow: View {
             }
             Spacer(minLength: 8)
             FamilyRowSlots.trailing(compare: CompareToggle(isOn: compare.contains(font.id), disabled: compare.isFull) { compare.toggle(font.id) },
-                                    switch: font.managedKey.map { ActiveSwitch(isOn: catalog.isActive(font), keys: [$0]) })
+                                    switch: ActiveSwitch(isOn: catalog.isActive(font), keys: font.managedKey.map { [$0] } ?? []))
         }
         .padding(.leading, 42)
         .padding(.trailing, 14)
@@ -1152,9 +1171,7 @@ struct FontDetailPanel: View {
                 if !sample.isEmpty { specimenBox }
                 styles
 
-                if let key = font.managedKey {
-                    section(L10n.t("Op deze Mac", "On this Mac")) { activeCard(key) }
-                }
+                section(L10n.t("Op deze Mac", "On this Mac")) { activeCard(exportKey) }
 
                 section(L10n.t("Meer", "More")) { actions }.id("actions")
 
@@ -1195,13 +1212,19 @@ struct FontDetailPanel: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let ns = FontPreview.font(postScriptName: font.postScriptName, family: font.family, covering: "Ag", size: 120) {
+                // Altijd even hoog, zodat de rest van het paneel niet verspringt als je een ander font kiest.
                 Text("Ag")
                     .font(Font(ns))
                     .foregroundStyle(KColor.ink)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .padding(.bottom, 10)
+                    .minimumScaleFactor(0.3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 150, alignment: .leading)
+                    .clipped()
+                    .padding(.bottom, 8)
                     .accessibilityHidden(true)
+            } else {
+                Color.clear.frame(height: 158)
             }
             Text(font.family)
                 .font(KFont.display(24, weight: 600))
@@ -1227,8 +1250,9 @@ struct FontDetailPanel: View {
     @ViewBuilder
     private var mainButtons: some View {
         let familyKeys = coordinator.localFonts.filter { $0.family == font.family }
-        if let key = exportKey {
-            HStack(spacing: 8) {
+        let key = exportKey ?? ""
+        // Altijd op dezelfde plek; bij fonts die Typesetter niet beheert (systeem, Adobe) grijs.
+        HStack(spacing: 8) {
                 if coordinator.teams.contains(where: { $0.available && $0.canWrite }) {
                     let inTeams = Set(familyKeys.first?.teamIDs ?? []).filter { id in familyKeys.allSatisfy { $0.teamIDs.contains(id) } }
                     KLabelMenu(help: inTeams.isEmpty ? L10n.t("De hele familie, voor iedereen in het team", "The whole family, for everyone in the team")
@@ -1251,8 +1275,11 @@ struct FontDetailPanel: View {
                         }
                     }
                 }
-            }
         }
+        .disabled(exportKey == nil)
+        .opacity(exportKey == nil ? 0.45 : 1)
+        .help(exportKey == nil ? L10n.t("Dit font regelt macOS of een andere app; delen en exporteren kan alleen met je eigen fonts.",
+                                        "macOS or another app manages this font; you can only share and export your own fonts.") : "")
     }
 
     /// De stijlen van de familie, elk in zijn eigen letter. Klik om die stijl te kiezen.
@@ -1278,21 +1305,23 @@ struct FontDetailPanel: View {
         }
     }
 
-    private func activeCard(_ key: String) -> some View {
+    private func activeCard(_ key: String?) -> some View {
         let on = catalog.isActive(font)
-        let summary = coordinator.localFonts.first { $0.key == key }
+        let summary = key.flatMap { key in coordinator.localFonts.first { $0.key == key } }
         return VStack(alignment: .leading, spacing: 14) {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(on ? L10n.t("Aan op deze Mac", "On on this Mac") : L10n.t("Uit op deze Mac", "Off on this Mac")).kText(.bodyMedium)
-                Text(on ? L10n.t("Staat in al je apps.", "Available in all your apps.")
+                Text(key == nil ? L10n.t("Dit font regelt macOS of een andere app; Typesetter laat het met rust.",
+                                         "macOS or another app manages this font; Typesetter leaves it alone.")
+                     : on ? L10n.t("Staat in al je apps.", "Available in all your apps.")
                         : L10n.t("Alleen hier te zien. Blijft in je bibliotheek en op je andere Mac.",
                                  "Only visible here. Stays in your library and on your other Mac."))
                     .kText(.caption, KColor.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            ActiveSwitch(isOn: on, keys: [key])
+            ActiveSwitch(isOn: on, keys: key.map { [$0] } ?? [])
         }
         if let summary {
             Rectangle().fill(KColor.line).frame(height: 1)
@@ -1305,7 +1334,7 @@ struct FontDetailPanel: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                KSwitch(isOn: Binding(get: { !summary.excluded }, set: { coordinator.setExcluded(key, !$0) }))
+                KSwitch(isOn: Binding(get: { !summary.excluded }, set: { coordinator.setExcluded(summary.key, !$0) }))
             }
         }
         }
@@ -1392,7 +1421,7 @@ struct FontDetailPanel: View {
 
     /// Exporteren kan bij fonts die Typesetter beheert (eigen fonts en teamfonts).
     private var exportKey: String? {
-        coordinator.localFonts.first { $0.key.split(separator: "+").contains { $0 == font.postScriptName } }?.key
+        font.managedKey ?? coordinator.localFonts.first { $0.key.split(separator: "+").contains { $0 == font.postScriptName } }?.key
     }
 
     /// Wat je met dit font kunt: elke keuze een eigen regel met uitleg, zodat het duidelijk is wat er gebeurt.

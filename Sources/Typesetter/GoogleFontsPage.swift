@@ -328,6 +328,8 @@ struct GoogleFontsPage: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
+            KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoeken", "Search"), text: $search)
+                .frame(minWidth: 120, maxWidth: 240)
             Button {
                 NSWorkspace.shared.open(URL(string: "https://fonts.google.com")!)
             } label: {
@@ -339,12 +341,11 @@ struct GoogleFontsPage: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoek in Google Fonts", "Search Google Fonts"), text: $search)
-                    .frame(minWidth: 140)
-                KField(systemImage: "character.cursor.ibeam", placeholder: L10n.t("Voorbeeldtekst", "Sample text"), text: $sample)
-                    .frame(minWidth: 120, maxWidth: 220)
-                SizeMenu(size: $size, sizes: [18, 24, 36, 48, 64, 96])
+            HStack(spacing: 10) {
+                KField(systemImage: "character.cursor.ibeam", placeholder: L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"),
+                       text: $sample)
+                    .frame(minWidth: 160)
+                SizeSlider(size: $size, range: 14...96)
             }
             // Soorten en volgorde naast elkaar; past dat niet, dan onder elkaar.
             ViewThatFits(in: .horizontal) {

@@ -265,7 +265,7 @@ struct KSwitch: View {
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle().fill(isOn ? KColor.signal : KColor.card).frame(width: 16, height: 16).padding(2)
             }
-            .opacity(isEnabled ? 1 : 0.5)
+            .opacity(isEnabled ? 1 : 0.35)
             .contentShape(Capsule())
             .onTapGesture { if isEnabled { withAnimation(.easeOut(duration: 0.15)) { isOn.toggle() } } }
             .accessibilityElement()

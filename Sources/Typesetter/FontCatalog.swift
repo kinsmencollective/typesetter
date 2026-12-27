@@ -256,7 +256,18 @@ final class FontCatalog: ObservableObject {
     private var activeKeys: [String: Bool] = [:]
 
     private func publish() {
-        let all = (scanned + disabledFonts).map(enriched)
+        var all = (scanned + disabledFonts).map(enriched)
+        // Stijlen uit één bestand (zoals de stijlen van een variabel font) horen bij hetzelfde beheerde font.
+        var byPath: [String: CatalogFont] = [:]
+        for font in all where font.managedKey != nil && !font.path.isEmpty { byPath[font.path] = font }
+        all = all.map { font in
+            guard font.managedKey == nil, font.source == .mine, !font.path.isEmpty, let owner = byPath[font.path] else { return font }
+            var font = font
+            font.managedKey = owner.managedKey
+            font.teamIDs = owner.teamIDs
+            font.client = owner.client
+            return font
+        }
         var active: [String: Bool] = [:]
         for font in all { if let key = font.managedKey { active[key] = (active[key] ?? false) || font.active } }
         activeKeys = active
