@@ -357,7 +357,7 @@ struct KSearchField: View {
         .padding(.horizontal, 16)
         .frame(height: 40)
         .background(Capsule().fill(KColor.card))
-        .overlay(Capsule().strokeBorder(focused ? KColor.ink : hovering ? KColor.ink.opacity(0.3) : KColor.line, lineWidth: 1))
+        .overlay(Capsule().strokeBorder(focused ? KColor.ink.opacity(0.45) : hovering ? KColor.ink.opacity(0.25) : KColor.line, lineWidth: 1))
         .onHover { hovering = $0 }
     }
 }

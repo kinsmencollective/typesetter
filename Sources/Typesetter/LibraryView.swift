@@ -165,7 +165,7 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 18) {
             // Het overzicht (deze Mac en de soorten) bij Alle fonts en Mijn fonts, als het venster hoog genoeg is.
             if mode == .fonts, filter.search.isEmpty, filter.scope == .all || filter.scope == .source(.mine),
-               outer.size.height >= 600, !catalog.fonts.isEmpty {
+               outer.size.height >= 600 || forceOverview, !catalog.fonts.isEmpty {
                 LibraryOverview(families: familiesIgnoringKind, kind: $filter.kind)
             }
             cardHeader(families)
@@ -229,6 +229,9 @@ struct LibraryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
+
+    /// Alleen voor de automatische test (klein scherm): het overzicht ook in een laag venster.
+    private var forceOverview: Bool { ProcessInfo.processInfo.environment["TYPESETTER_LIBRARY_OVERVIEW"] == "1" }
 
     /// De families in deze lijst, zonder het filter op soort (voor het overzicht).
     private var familiesIgnoringKind: [CatalogFamily] {
@@ -408,6 +411,12 @@ struct LibraryView: View {
                             }
                             .background(KColor.card)
                             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            // Gekozen: een donkere rand om de hele kaart.
+                            .overlay {
+                                if let selected, family.fonts.contains(selected) {
+                                    RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(KColor.ink, lineWidth: 1.5)
+                                }
+                            }
                         }
                     }
                     .padding(.bottom, 8)
@@ -789,9 +798,6 @@ struct LibraryFamilyRow: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
         .background(isSelected ? KColor.raise : hovering ? KColor.surfaceHover : KColor.card)
-        .overlay(alignment: .leading) {
-            if isSelected { Rectangle().fill(KColor.ink).frame(width: 3) }
-        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { selected = representative }
@@ -894,9 +900,6 @@ struct LibraryFontRow: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(selected == font ? KColor.raise : hovering ? KColor.surfaceHover : KColor.card)
-        .overlay(alignment: .leading) {
-            if selected == font { Rectangle().fill(KColor.ink).frame(width: 3) }
-        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { selected = font }

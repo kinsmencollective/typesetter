@@ -133,6 +133,16 @@ jobs:
           sleep 10
           screencapture -x library-demo.png
           kill $PID || true
+          TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_OVERVIEW=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-overview-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-overview.png
+          kill $PID || true
+          TYPESETTER_APPEARANCE=dark TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_OVERVIEW=1 build/Typesetter.app/Contents/MacOS/Typesetter > demo-overview-dark-app.log 2>&1 &
+          PID=$!
+          sleep 10
+          screencapture -x library-overview-dark.png
+          kill $PID || true
           TYPESETTER_DEMO=1 TYPESETTER_LIBRARY=1 TYPESETTER_LIBRARY_MODE=compare TYPESETTER_LIBRARY_COMPARE="Didot,Futura,Baskerville,Avenir Next,Menlo" build/Typesetter.app/Contents/MacOS/Typesetter > demo-compare-app.log 2>&1 &
           PID=$!
           sleep 10
