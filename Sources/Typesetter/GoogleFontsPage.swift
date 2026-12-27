@@ -314,6 +314,7 @@ struct GoogleFontsPage: View {
                         .tracking(-0.6)
                         .foregroundStyle(KColor.ink)
                         .lineLimit(1)
+                        .fixedSize()
                     if let catalog = store.catalog {
                         Text(L10n.t("\(shown.count) van \(catalog.families.count) families",
                                     "\(shown.count) of \(catalog.families.count) families"))
@@ -469,9 +470,6 @@ struct GoogleFontsPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(KColor.card)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
     }
 }
 
@@ -519,7 +517,10 @@ struct GoogleFamilyRow: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
-        .background(isSelected ? KColor.raise : hovering ? KColor.surfaceHover : KColor.card)
+        .background {
+            if isSelected { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.raise) }
+            else if hovering { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.hover.opacity(0.6)) }
+        }
         .overlay(alignment: .leading) {
             if isSelected { Rectangle().fill(KColor.ink).frame(width: 3) }
         }

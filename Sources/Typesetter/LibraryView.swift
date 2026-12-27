@@ -165,7 +165,7 @@ struct LibraryView: View {
     private var fontsCard: some View {
         let families = filter.apply(catalog.fonts)
         return GeometryReader { outer in
-            let wide = outer.size.width >= 800
+            let wide = outer.size.width >= 740
             let inspectorWidth: CGFloat = outer.size.width >= 1000 ? 340 : 300
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -1214,7 +1214,7 @@ struct FontDetailPanel: View {
     }
 
     private var subtitle: String {
-        var parts = [kindTitle]
+        var parts = font.kind == .unknown ? [] : [kindTitle]
         let count = familyFonts.count
         parts.append(count == 1 ? font.style : L10n.t("\(count) stijlen", "\(count) styles"))
         if familyFonts.contains(where: \.variable) { parts.append(L10n.t("variabel", "variable")) }

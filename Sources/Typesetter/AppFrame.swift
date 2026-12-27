@@ -87,13 +87,26 @@ struct Sidebar: View {
             AppBrand()
                 .padding(.leading, 6)
                 .padding(.top, 46)
-                .padding(.bottom, 18)
+                .padding(.bottom, 14)
+            // Alles schuift mee, zodat een kopje nooit los boven iets anders blijft hangen; alleen de sync staat vast.
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) { sections }
-                    .padding(.bottom, 12)
+                VStack(alignment: .leading, spacing: 2) {
+                    sections
+                    Spacer(minLength: 0).frame(height: 18)
+                    upkeep
+                }
+                .padding(.bottom, 12)
             }
             .scrollIndicators(.never)
-            VStack(alignment: .leading, spacing: 2) {
+            SyncFooter()
+                .padding(.top, 4)
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private var upkeep: some View {
                 if !catalog.issues.isEmpty {
                     SidebarRow(icon: "exclamationmark.triangle", title: L10n.t("Problemen", "Problems"), count: catalog.issues.count,
                                isOn: isScope(.problems), warning: true) { show(.problems) }
@@ -105,12 +118,6 @@ struct Sidebar: View {
                 SidebarRow(icon: "trash", title: L10n.t("Prullenbak", "Trash"),
                            count: coordinator.trash.isEmpty ? nil : coordinator.trash.count, isOn: page == .trash) { page = .trash }
                 SidebarRow(icon: "gearshape", title: L10n.t("Instellingen", "Settings"), isOn: page == .settings) { page = .settings }
-                SyncFooter()
-                    .padding(.top, 10)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 14)
     }
 
     @ViewBuilder
@@ -223,7 +230,7 @@ struct SidebarRow: View {
                 }
             }
             .padding(.horizontal, 10)
-            .frame(height: 32)
+            .frame(height: 30)
             .background {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(isOn ? KColor.card : hovering ? KColor.hover : .clear)
