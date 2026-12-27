@@ -143,6 +143,10 @@ final class GoogleFontsStore: ObservableObject {
         var added = Set(UserDefaults.standard.stringArray(forKey: "googleFontsAdded") ?? [])
         added.insert(family.name)
         UserDefaults.standard.set(Array(added), forKey: "googleFontsAdded")
+        if !result.added.isEmpty {
+            ActivityStore.shared.record(.google, L10n.t("\(family.name) toegevoegd", "\(family.name) added"),
+                                        L10n.t("van Google Fonts", "from Google Fonts"), count: result.added.count)
+        }
         messageIsError = false
         message = result.added.isEmpty
             ? L10n.t("\(family.name) stond al in je Fonts-map.", "\(family.name) was already in your Fonts folder.")

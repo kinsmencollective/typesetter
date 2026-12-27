@@ -254,6 +254,7 @@ final class SyncCoordinator: ObservableObject {
             runTestHookShareAll(r)
             runTestHookExport(r)
             runTestHookToggle(r)
+            recordActivity(r)
             if notificationsEnabled, let summary = L10n.summary(r) {
                 let names = L10n.names(r.installed + r.replaced + r.removed)
                 Notifier.post(title: "Typesetter", body: names.isEmpty ? summary : "\(summary): \(names)")
@@ -276,6 +277,22 @@ final class SyncCoordinator: ObservableObject {
         if rerunRequested {
             rerunRequested = false
             scheduleSync(after: 1)
+        }
+    }
+
+    /// Zet wat deze sync deed in de Activiteit-kolom (niet bij de eerste sync, dan zou alles tegelijk binnenkomen).
+    private func recordActivity(_ r: SyncReport) {
+        guard !r.isFirstSync, !r.dryRun else { return }
+        let activity = ActivityStore.shared
+        let incoming = r.installed + r.replaced
+        if !incoming.isEmpty {
+            activity.record(.received, L10n.t("Fonts binnengekomen", "Fonts arrived"), L10n.names(incoming), count: incoming.count)
+        }
+        if !r.uploaded.isEmpty {
+            activity.record(.sent, L10n.t("Gesynct naar je andere Mac", "Synced to your other Mac"), L10n.names(r.uploaded), count: r.uploaded.count)
+        }
+        if !r.removed.isEmpty {
+            activity.record(.removed, L10n.t("Van deze Mac gehaald", "Removed from this Mac"), L10n.names(r.removed), count: r.removed.count)
         }
     }
 
@@ -601,6 +618,10 @@ final class SyncCoordinator: ObservableObject {
         do {
             let changed = try await worker.setDisabled(keys, !on)
             SyncLog.write("\(on ? "aangezet" : "uitgezet"): \(changed.count) fonts")
+            if !changed.isEmpty {
+                ActivityStore.shared.record(on ? .turnedOn : .turnedOff, on ? L10n.t("Aangezet", "Turned on") : L10n.t("Uitgezet", "Turned off"),
+                                            L10n.t("op deze Mac", "on this Mac"), count: changed.count)
+            }
             syncNow()
             return nil
         } catch {
@@ -835,6 +856,9 @@ final class SyncCoordinator: ObservableObject {
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         let result = Self.install(panel.urls, into: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Fonts"))
         SyncLog.write("fonts toegevoegd: \(result.added.count), al aanwezig: \(result.skipped.count), mislukt: \(result.failed.count)")
+        if !result.added.isEmpty {
+            ActivityStore.shared.record(.added, L10n.t("Fonts toegevoegd", "Fonts added"), L10n.names(result.added), count: result.added.count)
+        }
         var text = result.added.isEmpty ? L10n.t("Geen nieuwe fonts toegevoegd.", "No new fonts added.")
             : L10n.t("\(L10n.fonts(result.added.count)) toegevoegd.", "\(L10n.fonts(result.added.count)) added.")
         if !result.skipped.isEmpty {
@@ -986,6 +1010,8 @@ final class SyncCoordinator: ObservableObject {
         Task {
             do {
                 try await worker.share(keys, teamID: team.teamID, client: client)
+                ActivityStore.shared.record(.shared, L10n.t("Gedeeld met \(team.name)", "Shared with \(team.name)"),
+                                            client.map { L10n.t("bij \($0)", "under \($0)") } ?? "", count: keys.count)
                 syncNow(manual: true)
             } catch {
                 message = L10n.describe(error)
@@ -998,6 +1024,10 @@ final class SyncCoordinator: ObservableObject {
         Task {
             do {
                 let result = try await worker.shareFiles(urls, teamID: team.teamID, client: client)
+                if !result.shared.isEmpty {
+                    ActivityStore.shared.record(.shared, L10n.t("Gedeeld met \(team.name)", "Shared with \(team.name)"),
+                                                client.map { L10n.t("bij \($0)", "under \($0)") } ?? "", count: result.shared.count)
+                }
                 var text = client.map { client in
                     L10n.t("\(L10n.fonts(result.shared.count)) gedeeld met \(team.name), bij \(client).",
                            "Shared \(L10n.fonts(result.shared.count)) with \(team.name), under \(client).")
@@ -1024,6 +1054,8 @@ final class SyncCoordinator: ObservableObject {
         Task {
             do {
                 try await worker.remove(keys, teamID: team.teamID)
+                ActivityStore.shared.record(.unshared, L10n.t("Uit \(team.name) gehaald", "Removed from \(team.name)"),
+                                            displayName, count: keys.count)
                 syncNow(manual: true)
             } catch {
                 message = L10n.describe(error)

@@ -36,7 +36,7 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
             w.title = "Typesetter"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
-            w.backgroundColor = KChrome.nsFrame
+            w.backgroundColor = KColor.nsPage
             let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 900)
             w.setContentSize(NSSize(width: min(1280, screen.width - 40), height: min(820, screen.height - 40)))
             w.minSize = NSSize(width: 720, height: 560)
@@ -97,13 +97,8 @@ struct LibraryView: View {
     @State private var didApplyEnvironment = false
 
     var body: some View {
-        AppFrameView {
-            LibrarySidebar(filter: $filter, page: $page)
-        } content: {
+        AppFrameView(filter: $filter, page: $page) {
             VStack(spacing: 0) {
-                PageBar(search: $filter.search)
-                    .padding(.horizontal, 24)
-                    .frame(height: 68)
                 SyncBanners(showLocalOnly: true, bottomPadding: 12)
                     .padding(.horizontal, 24)
                 card
@@ -166,7 +161,13 @@ struct LibraryView: View {
 
     private var fontsCard: some View {
         let families = filter.apply(catalog.fonts)
-        return VStack(alignment: .leading, spacing: 18) {
+        return GeometryReader { outer in
+        VStack(alignment: .leading, spacing: 18) {
+            // Het overzicht (deze Mac en de soorten) bij Alle fonts en Mijn fonts, als het venster hoog genoeg is.
+            if mode == .fonts, filter.search.isEmpty, filter.scope == .all || filter.scope == .source(.mine),
+               outer.size.height >= 600, !catalog.fonts.isEmpty {
+                LibraryOverview(families: familiesIgnoringKind, kind: $filter.kind)
+            }
             cardHeader(families)
             switch mode {
             case .fonts:
@@ -226,6 +227,15 @@ struct LibraryView: View {
         .padding([.horizontal, .bottom], 24)
         .padding(.top, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    /// De families in deze lijst, zonder het filter op soort (voor het overzicht).
+    private var familiesIgnoringKind: [CatalogFamily] {
+        var all = filter
+        all.kind = nil
+        all.search = ""
+        return all.apply(catalog.fonts)
     }
 
     /// Onder de lijst, zodra je fonts met + hebt gekozen.
@@ -381,26 +391,35 @@ struct LibraryView: View {
                 KEmptyState(systemImage: "magnifyingglass", title: L10n.t("Niets gevonden", "Nothing found"),
                             text: L10n.t("Probeer een andere zoekterm, soort of bron.", "Try another search, kind or source."))
             } else {
+                // Elke familie op een eigen kaart; opengeklapt staan de stijlen op dezelfde kaart.
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(families.enumerated()), id: \.element.id) { index, family in
-                            if index > 0 { Rectangle().fill(KColor.line).frame(height: 1) }
-                            LibraryFamilyRow(family: family, sample: sample, size: size,
-                                             isExpanded: expandedBinding(family.name),
-                                             selected: $selected, compare: $compare)
-                            if expanded.contains(family.name) && family.fonts.count > 1 {
-                                ForEach(family.fonts) { font in
-                                    LibraryFontRow(font: font, sample: sample, size: size, selected: $selected, compare: $compare)
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(families) { family in
+                            VStack(spacing: 0) {
+                                LibraryFamilyRow(family: family, sample: sample, size: size,
+                                                 isExpanded: expandedBinding(family.name),
+                                                 selected: $selected, compare: $compare)
+                                if expanded.contains(family.name) && family.fonts.count > 1 {
+                                    ForEach(family.fonts) { font in
+                                        Rectangle().fill(KColor.line).frame(height: 1).padding(.leading, 48)
+                                        LibraryFontRow(font: font, sample: sample, size: size, selected: $selected, compare: $compare)
+                                    }
                                 }
                             }
+                            .background(KColor.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                         }
                     }
+                    .padding(.bottom, 8)
                 }
+                .scrollIndicators(.automatic)
             }
         }
-        .background(KColor.card)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+        .background {
+            if families.isEmpty || catalog.fonts.isEmpty {
+                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(KColor.card)
+            }
+        }
     }
 
     @ViewBuilder
@@ -414,14 +433,12 @@ struct LibraryView: View {
                                 showCharacters: { mode = .glyphs })
                     .id(selected.id)
             } else {
-                KEmptyState(systemImage: "textformat", title: L10n.t("Kies een font", "Choose a font"),
-                            text: L10n.t("Klik op een font om alles erover te zien. Met + zet je fonts naast elkaar om te vergelijken.",
-                                         "Click a font to see everything about it. Use + to put fonts side by side."))
+                // Niets gekozen: wat er gebeurde (toegevoegd, gesynct, gedeeld).
+                ActivityPanel()
             }
         }
-        .background(KColor.card)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+        .background(selected == nil ? KColor.raise : KColor.card)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private var comparedFonts: [CatalogFont] {
@@ -497,6 +514,18 @@ struct KCountPill: View {
 /// Filter op soort letter: een rij pillen, de gekozen in inkt.
 struct KindChips: View {
     @Binding var kind: FontKind?
+
+    static func title(_ kind: FontKind) -> String {
+        switch kind {
+        case .sans: return L10n.t("Schreefloos", "Sans")
+        case .serif: return L10n.t("Schreef", "Serif")
+        case .mono: return L10n.t("Monospace", "Mono")
+        case .script: return L10n.t("Script", "Script")
+        case .display: return L10n.t("Display", "Display")
+        case .symbol: return L10n.t("Symbolen", "Symbols")
+        case .unknown: return L10n.t("Overig", "Other")
+        }
+    }
 
     private let options: [(FontKind?, String)] = [
         (nil, L10n.t("Alle soorten", "All kinds")),

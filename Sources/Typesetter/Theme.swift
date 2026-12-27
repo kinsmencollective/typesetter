@@ -13,12 +13,27 @@ import SwiftUI
 // MARK: - Kleuren (laag 1: tokens)
 
 enum KColor {
-    static let page = dynamic(light: 0xEFEFEA, dark: 0x141416)
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x1F1F22)
-    static let raise = dynamic(light: 0xF4F4F0, dark: 0x2A2A2E)
-    static let ink = dynamic(light: 0x0B0B0C, dark: 0xF4F4F1)
-    static let inkMuted = dynamic(light: 0x5F5F66, dark: 0xA1A1A6)
-    static let line = dynamic(light: 0xD6D6D0, dark: 0x34343A)
+    // Typesetters eigen look (richting B, "rustig licht"): warm lichtgrijs, witte kaarten, grijze pillen en één
+    // felle lime. In donker dezelfde opbouw, omgekeerd.
+    static let page = dynamic(light: 0xE6E4DE, dark: 0x141413)
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x1F1F1D)
+    static let raise = dynamic(light: 0xF1F0EB, dark: 0x282826)
+    static let ink = dynamic(light: 0x1E1E1E, dark: 0xF2F2EE)
+    static let inkMuted = dynamic(light: 0x5C5C59, dark: 0xA3A3A0)
+    static let line = dynamic(light: 0xD9D7D0, dark: 0x34342F)
+    /// Een pil die niet gekozen is (bovenin de navigatie).
+    static let pill = dynamic(light: 0xDAD8D1, dark: 0x2B2B28)
+    /// Een schakelaar die aan staat: donker, met een lime knop.
+    static let switchOn = dynamic(light: 0x1E1E1E, dark: 0x3A3A37)
+    /// De grijze vlakken van het overzicht (van donker naar licht).
+    static let blocks: [Color] = [
+        dynamic(light: 0x9B9B98, dark: 0x3E3E3A),
+        dynamic(light: 0xAEAEAB, dark: 0x363632),
+        dynamic(light: 0xC0C0BD, dark: 0x30302D),
+        dynamic(light: 0xCFCECA, dark: 0x2A2A27),
+    ]
+    /// De achtergrond van het venster, voor AppKit.
+    static let nsPage = NSColor(name: nil) { isDark($0) ? nsColor(0x141413) : nsColor(0xE6E4DE) }
 
     /// Accentkleur (in het pakket `--signal`): alleen voor de hoofdactie.
     static let signal = dynamic(light: 0xC6F432, dark: 0xC6F432)
@@ -31,6 +46,8 @@ enum KColor {
     static let danger = dynamic(light: 0xFF5A4E, dark: 0xFF5A4E)
     static let dangerSoft = dynamic(light: 0xFDE7E3, dark: 0x3A1712)
     static let dangerInk = dynamic(light: 0xA3241A, dark: 0xFF9C8C)
+    /// Stip of streep die aandacht vraagt (bij Onderhoud).
+    static let warning = dynamic(light: 0xF0932B, dark: 0xFFB45C)
     static let warningSoft = dynamic(light: 0xFFF1D6, dark: 0x3A2A0C)
     static let warningInk = dynamic(light: 0x7A4B00, dark: 0xFFCB6B)
 
@@ -73,7 +90,7 @@ enum KColor {
     /// Kaartkleur met een beetje inkt erdoor (`--surface-hover`, `--surface-press`).
     private static func mixedDynamic(card amount: CGFloat) -> Color {
         Color(nsColor: NSColor(name: nil) {
-            isDark($0) ? mix(0x1F1F22, 0xF4F4F1, amount) : mix(0xFFFFFF, 0x0B0B0C, amount)
+            isDark($0) ? mix(0x1F1F1D, 0xF2F2EE, amount) : mix(0xFFFFFF, 0x1E1E1E, amount)
         })
     }
 }
@@ -248,10 +265,10 @@ struct KSwitch: View {
 
     var body: some View {
         Capsule()
-            .fill(isOn ? KColor.ink : KColor.line)
+            .fill(isOn ? KColor.switchOn : KColor.line)
             .frame(width: 36, height: 20)
             .overlay(alignment: isOn ? .trailing : .leading) {
-                Circle().fill(KColor.page).frame(width: 16, height: 16).padding(2)
+                Circle().fill(isOn ? KColor.signal : KColor.card).frame(width: 16, height: 16).padding(2)
             }
             .opacity(isEnabled ? 1 : 0.5)
             .contentShape(Capsule())
