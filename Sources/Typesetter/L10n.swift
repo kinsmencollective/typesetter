@@ -11,6 +11,13 @@ enum L10n {
 
     static func t(_ nl: String, _ en: String) -> String { isDutch ? nl : en }
 
+    /// "A", "A en B", "A, B en C".
+    static func list(_ items: [String]) -> String {
+        guard let last = items.last else { return "" }
+        guard items.count > 1 else { return last }
+        return items.dropLast().joined(separator: ", ") + t(" en ", " and ") + last
+    }
+
     static func fonts(_ n: Int) -> String { n == 1 ? "1 font" : "\(n) fonts" }
 
     static func relative(_ date: Date) -> String {

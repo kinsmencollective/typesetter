@@ -146,7 +146,7 @@ struct LibraryView: View {
         case .library: fontsCard
         case .team(let id): pageCard { TeamPage(teamID: id) }
         case .addTeam: pageCard { AddTeamPage() }
-        case .settings: pageCard { SettingsPage() }
+        case .settings: SettingsPage()
         case .trash: pageCard { TrashPage() }
         case .googleFonts: GoogleFontsPage(search: $filter.search)
         }

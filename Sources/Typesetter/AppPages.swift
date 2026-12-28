@@ -137,22 +137,6 @@ struct PageCard<Content: View>: View {
     }
 }
 
-/// Instellingen in het grote venster.
-struct SettingsPage: View {
-    var body: some View {
-        PageCard(title: L10n.t("Instellingen", "Settings"), maxWidth: .infinity) {
-            GeometryReader { geometry in
-                ScrollView {
-                    SettingsTab(twoColumns: geometry.size.width >= 860
-                                || ProcessInfo.processInfo.environment["TYPESETTER_DEMO_TWO_COLUMNS"] == "1")
-                        .padding(.bottom, 8)
-                }
-                .scrollIndicators(.automatic)
-            }
-        }
-    }
-}
-
 struct TeamPage: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     let teamID: String

@@ -38,6 +38,9 @@ De vertaling naar SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, le
    bij elk font dezelfde opbouw, zodat niets verspringt. Zonder keuze staat daar Onlangs.
    Google Fonts heeft precies dezelfde indeling (`GoogleFontsPage`, `GoogleFamilyDetail`); in plaats van Fonts toevoegen
    staat er een knop naar fonts.google.com, en in het paneel Toevoegen (lime) en Google Fonts.
+   Instellingen (`SettingsPage`): bovenaan drie kaarten (Sync, Versie, Deze Mac) met de stand groot en een paar knoppen;
+   een kaart aanklikken opent het onderwerp. Daaronder links de onderwerpen (`TopicRow`) en rechts het paneel met
+   `SettingRow`s, net als bij de fonts.
 6. **Accentkleur** (`KColor.signal`) alleen voor de hoofdactie op een scherm en voor de stip van de gekozen regel.
 7. **Geen eigen kleuren of maten** in de schermen: voeg ze eerst toe aan `Theme.swift` of `AppFrame.swift`, met de
    naam uit `theme.css`.

@@ -228,53 +228,6 @@ final class Updater: ObservableObject {
     }
 }
 
-/// Instellingen: versie en bijwerken.
-struct UpdatesCard: View {
-    @EnvironmentObject private var updater: Updater
-
-    var body: some View {
-        KCard(padding: 4) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.t("Versie \(updater.currentVersion)", "Version \(updater.currentVersion)")).kText(.body)
-                    Text(status).kText(.caption, KColor.inkMuted).lineLimit(2)
-                }
-                Spacer(minLength: 8)
-                if updater.state == .available {
-                    Button(L10n.t("Installeer", "Install")) { Task { await updater.install() } }
-                        .buttonStyle(.kinsmen(.primary, .sm))
-                } else if updater.state == .checking || updater.state == .downloading || updater.state == .installing {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Button(L10n.t("Zoek naar updates", "Check for updates")) { Task { await updater.check(manual: true) } }
-                        .buttonStyle(.kinsmen(.outline, .sm))
-                }
-            }
-            .padding(.horizontal, 8)
-            .frame(minHeight: 48)
-            Rectangle().fill(KColor.line).frame(height: 1).padding(.horizontal, 8)
-            Toggle(isOn: $updater.autoCheck) {
-                Text(L10n.t("Automatisch zoeken naar updates", "Check for updates automatically")).kText(.body)
-            }
-            .toggleStyle(KSwitchStyle())
-            .padding(.horizontal, 8)
-            .frame(minHeight: 44)
-        }
-    }
-
-    private var status: String {
-        switch updater.state {
-        case .idle: return L10n.t("Updates komen uit kinsmencollective/typesetter-releases", "Updates come from kinsmencollective/typesetter-releases")
-        case .checking: return L10n.t("Zoeken…", "Checking…")
-        case .upToDate: return L10n.t("Je hebt de nieuwste versie.", "You're up to date.")
-        case .available: return L10n.t("Versie \(updater.available?.version ?? "") staat klaar.", "Version \(updater.available?.version ?? "") is available.")
-        case .downloading: return L10n.t("Downloaden…", "Downloading…")
-        case .installing: return L10n.t("Installeren; Typesetter start zo opnieuw.", "Installing; Typesetter will restart.")
-        case .failed(let text): return text
-        }
-    }
-}
-
 /// Melding bovenin als er een nieuwe versie is.
 struct UpdateBanner: View {
     @EnvironmentObject private var updater: Updater
