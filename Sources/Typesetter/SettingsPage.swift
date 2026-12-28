@@ -36,7 +36,8 @@ extension Updater {
     /// Eén regel over de updates.
     var statusText: String {
         switch state {
-        case .idle: return L10n.t("Updates komen uit kinsmencollective/typesetter-releases", "Updates come from kinsmencollective/typesetter-releases")
+        case .idle: return autoCheck ? L10n.t("Zoekt zelf elke dag naar updates.", "Checks for updates every day.")
+                                     : L10n.t("Zoek zelf naar updates.", "Check for updates yourself.")
         case .checking: return L10n.t("Zoeken…", "Checking…")
         case .upToDate: return L10n.t("Je hebt de nieuwste versie.", "You're up to date.")
         case .available: return L10n.t("Versie \(available?.version ?? "") staat klaar.", "Version \(available?.version ?? "") is available.")
@@ -83,7 +84,7 @@ struct SettingsPage: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             header.padding(.bottom, 18)
-                            tiles(stacked: true).padding(.bottom, 20)
+                            tiles(stacked: inner < 540).padding(.bottom, 20)
                             topicList.padding(.bottom, 24)
                             panel.padding(.bottom, 24)
                         }
