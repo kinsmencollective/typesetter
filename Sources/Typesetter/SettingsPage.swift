@@ -124,6 +124,8 @@ struct SettingsPage: View {
             versionTile
             macTile
         }
+        // Even hoog als de inhoud, niet uitgerekt over de pagina.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var otherMacs: [String] {
@@ -149,17 +151,41 @@ struct SettingsPage: View {
                 Text(value)
             }
         } actions: {
-            Button {
-                coordinator.syncNow(manual: true)
-                catalog.reload()
-            } label: {
+            // Past "Sync nu" niet, dan alleen het pictogram.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    syncNowButton(iconOnly: false)
+                    pauseButton
+                }
+                HStack(spacing: 8) {
+                    syncNowButton(iconOnly: true)
+                    pauseButton
+                }
+            }
+        }
+    }
+
+    private func syncNowButton(iconOnly: Bool) -> some View {
+        Button {
+            coordinator.syncNow(manual: true)
+            catalog.reload()
+        } label: {
+            if iconOnly {
+                Image(systemName: "arrow.triangle.2.circlepath")
+            } else {
                 Label(L10n.t("Sync nu", "Sync now"), systemImage: "arrow.triangle.2.circlepath")
             }
-            .buttonStyle(.kinsmen(.outline, .sm))
-            .disabled(coordinator.phase == .noICloud || coordinator.paused)
-            Button(coordinator.paused ? L10n.t("Hervat", "Resume") : L10n.t("Pauzeer", "Pause")) { coordinator.paused.toggle() }
-                .buttonStyle(.kinsmen(.outline, .sm))
         }
+        .buttonStyle(.kinsmen(.outline, .sm, iconOnly: iconOnly))
+        .fixedSize()
+        .help(L10n.t("Sync nu", "Sync now"))
+        .disabled(coordinator.phase == .noICloud || coordinator.paused)
+    }
+
+    private var pauseButton: some View {
+        Button(coordinator.paused ? L10n.t("Hervat", "Resume") : L10n.t("Pauzeer", "Pause")) { coordinator.paused.toggle() }
+            .buttonStyle(.kinsmen(.outline, .sm))
+            .fixedSize()
     }
 
     private var versionTile: some View {
@@ -323,6 +349,9 @@ struct SettingsPage: View {
             .overlay(alignment: .bottom) { Rectangle().fill(KColor.line).frame(height: 1) }
         SettingRow(title: L10n.t("Deze Mac", "This Mac"), detail: nil, last: otherMacs.isEmpty) {
             Text(coordinator.deviceName).kText(.small, KColor.inkMuted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(coordinator.deviceName)
         }
         if !otherMacs.isEmpty {
             SettingRow(title: L10n.t("Andere Macs", "Other Macs"), detail: nil, last: true) {
