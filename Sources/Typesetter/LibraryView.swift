@@ -198,7 +198,9 @@ struct LibraryView: View {
                 .padding(.horizontal, 28)
                 .padding(.top, 22)
                 .padding(.bottom, mode == .fonts ? 0 : 24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // Vaste breedte: wat niet past wordt kleiner of valt weg, het duwt het paneel niet opzij.
+                .frame(width: max(0, wide && mode == .fonts ? outer.size.width - inspectorWidth - 1 : outer.size.width), alignment: .topLeading)
+                .frame(maxHeight: .infinity, alignment: .top)
                 if wide && mode == .fonts {
                     Rectangle().fill(KColor.line).frame(width: 1)
                     detail

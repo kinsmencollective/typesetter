@@ -105,7 +105,7 @@ fi
 echo "✓ teamfont staat niet in de persoonlijke bibliotheek van Mac B"
 stop_app
 
-echo "== Collecties: Mac A maakt een collectie in Font Book"
+echo "== Collecties: Typesetter laat Font Book-collecties met rust"
 rm -rf "$SUPPORT" "$LIB" "$TEAM"
 FAMILY=$(python3 - "$SRC" <<'PY'
 import struct, sys
@@ -123,51 +123,19 @@ PY
 )
 echo "familie van het testfont: $FAMILY"
 swift scripts/ci-collection.swift make "E2E Collectie" "$FAMILY"
-swift scripts/ci-collection.swift show "E2E Collectie" || true
-ls -la "$HOME/Library/FontCollections/" || true
 start_app e2e-coll-a.log
 A_ID=$(for _ in $(seq 1 30); do test -f "$SUPPORT/device-id" && break; sleep 1; done; cat "$SUPPORT/device-id")
-manifest_has_collection() {
-  python3 - "$LIB/Devices/$1.json" <<'PY'
-import json, sys
-try:
-    m = json.load(open(sys.argv[1]))
-except Exception:
-    sys.exit(1)
-c = (m.get("collections") or {}).get("E2E Collectie")
-sys.exit(0 if c and c["present"] and c["members"] else 1)
-PY
-}
-wait_for "collectie staat in het manifest van Mac A" manifest_has_collection "$A_ID"
-python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['collections'])" "$LIB/Devices/$A_ID.json"
-stop_app
-
-echo "== Collecties: Mac B (zonder de collectie) krijgt hem"
-mv "$SUPPORT" "$RUNNER_TEMP/support-coll-a"
-swift scripts/ci-collection.swift delete "E2E Collectie"
-start_app e2e-coll-b.log
-has_e2e_collection() { test -f "$HOME/Library/FontCollections/E2E Collectie.collection"; }
-wait_for "collectie is op Mac B gemaakt" has_e2e_collection
-swift scripts/ci-collection.swift show "E2E Collectie"
-
-echo "== Collecties: Mac B verwijdert hem terwijl de app draait"
+wait_for "manifest van Mac A bestaat" test -f "$LIB/Devices/$A_ID.json"
 sleep 5
-swift scripts/ci-collection.swift delete "E2E Collectie"
-B_ID=$(cat "$SUPPORT/device-id")
-collection_deleted() {
-  python3 - "$LIB/Devices/$1.json" <<'PY'
+if python3 - "$LIB/Devices/$A_ID.json" <<'PY'
 import json, sys
-try:
-    m = json.load(open(sys.argv[1]))
-except Exception:
-    sys.exit(1)
-c = (m.get("collections") or {}).get("E2E Collectie")
-sys.exit(0 if c and not c["present"] else 1)
+m = json.load(open(sys.argv[1]))
+sys.exit(0 if (m.get("collections") or {}) else 1)
 PY
-}
-# De app kijkt naar de map met collecties; anders vangt de ronde van 5 minuten het op.
-wait_for "manifest van Mac B zegt: collectie verwijderd" collection_deleted "$B_ID"
+then echo "✗ collecties staan toch in het manifest"; exit 1; fi
+echo "✓ geen collecties in het manifest"
 stop_app
+swift scripts/ci-collection.swift delete "E2E Collectie"
 
 echo "== Exporteren als zip"
 rm -rf "$SUPPORT"

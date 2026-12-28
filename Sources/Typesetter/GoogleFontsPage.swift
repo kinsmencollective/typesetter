@@ -275,7 +275,9 @@ struct GoogleFontsPage: View {
                 }
                 .padding(.horizontal, 28)
                 .padding(.top, 22)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // Vaste breedte: wat niet past wordt kleiner of valt weg, het duwt het paneel niet opzij.
+                .frame(width: max(0, wide ? outer.size.width - inspectorWidth - 1 : outer.size.width), alignment: .topLeading)
+                .frame(maxHeight: .infinity, alignment: .top)
                 if wide {
                     Rectangle().fill(KColor.line).frame(width: 1)
                     detail
@@ -357,16 +359,27 @@ struct GoogleFontsPage: View {
                      : L10n.t("\(shown.count) van \(catalog.families.count) families", "\(shown.count) of \(catalog.families.count) families"))
                     .kText(.small, KColor.inkMuted)
                     .lineLimit(1)
+                    .layoutPriority(-1)
             }
             Spacer(minLength: 12)
             KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoeken", "Search"), text: $search)
-                .frame(minWidth: 120, maxWidth: 240)
-            Button {
-                NSWorkspace.shared.open(URL(string: "https://fonts.google.com")!)
-            } label: {
-                Label("fonts.google.com", systemImage: "arrow.up.right")
+                .frame(minWidth: 100, maxWidth: 240)
+            ViewThatFits(in: .horizontal) {
+                Button {
+                    NSWorkspace.shared.open(URL(string: "https://fonts.google.com")!)
+                } label: {
+                    Label("fonts.google.com", systemImage: "arrow.up.right")
+                }
+                .buttonStyle(.kinsmen(.outline, .sm))
+                Button {
+                    NSWorkspace.shared.open(URL(string: "https://fonts.google.com")!)
+                } label: {
+                    Image(systemName: "arrow.up.right")
+                }
+                .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
+                .help("fonts.google.com")
             }
-            .buttonStyle(.kinsmen(.outline, .sm))
+            .layoutPriority(1)
         }
         .frame(height: 36)
     }
