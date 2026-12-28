@@ -244,7 +244,8 @@ extension GoogleCategory {
     }
 }
 
-/// De pagina "Google Fonts".
+/// Google Fonts in dezelfde indeling als je eigen fonts: links de lijst, rechts het gekozen font groot.
+/// Is het venster smal, dan schuift het gekozen font als paneel over de lijst.
 struct GoogleFontsPage: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var library: FontCatalog
@@ -262,10 +263,46 @@ struct GoogleFontsPage: View {
     @State private var selected: GoogleFamily?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            header
-            controls
-            content
+        GeometryReader { outer in
+            let wide = outer.size.width >= 740
+            let inspectorWidth: CGFloat = outer.size.width >= 1100 ? 380 : outer.size.width >= 900 ? 340 : 300
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    toolbar
+                    content
+                        .frame(maxHeight: .infinity)
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 22)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if wide {
+                    Rectangle().fill(KColor.line).frame(width: 1)
+                    detail
+                        .frame(width: inspectorWidth)
+                        .frame(maxHeight: .infinity)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if !wide, selected != nil {
+                    detail
+                        .frame(width: min(320, outer.size.width - 32))
+                        .frame(maxHeight: .infinity)
+                        .background(KColor.page)
+                        .overlay(alignment: .leading) { Rectangle().fill(KColor.line).frame(width: 1) }
+                        .shadow(color: .black.opacity(0.12), radius: 18, x: -4)
+                        .overlay(alignment: .topTrailing) {
+                            Button { selected = nil } label: { Image(systemName: "xmark") }
+                                .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
+                                .help(L10n.t("Sluiten", "Close"))
+                                .padding(12)
+                        }
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.18), value: selected == nil)
+            .frame(width: outer.size.width, height: outer.size.height, alignment: .topLeading)
+            .clipped()
         }
         // Melding onderin, klein en rustig; verdwijnt vanzelf.
         .overlay(alignment: .bottom) {
@@ -305,29 +342,23 @@ struct GoogleFontsPage: View {
         shown = GoogleFontsQuery(search: search, category: category, sort: sort).apply(store.catalog?.families ?? [])
     }
 
+    /// Zoals bij je eigen fonts: titel en aantal, dan zoeken en (in plaats van Fonts toevoegen) de site.
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 12) {
-                    Text("Google Fonts")
-                        .font(KFont.display(26, weight: 600))
-                        .tracking(-0.6)
-                        .foregroundStyle(KColor.ink)
-                        .lineLimit(1)
-                        .fixedSize()
-                    if let catalog = store.catalog {
-                        Text(L10n.t("\(shown.count) van \(catalog.families.count) families",
-                                    "\(shown.count) of \(catalog.families.count) families"))
-                            .kText(.small, KColor.inkMuted)
-                            .lineLimit(1)
-                    }
-                }
-                Text(L10n.t("Gratis fonts, ook voor klantwerk. Toevoegen zet ze in je bibliotheek en ze gaan mee naar je andere Mac.",
-                            "Free fonts, also for client work. Adding puts them in your library and they go to your other Mac."))
+            Text("Google Fonts")
+                .font(KFont.display(26, weight: 600))
+                .tracking(-0.6)
+                .foregroundStyle(KColor.ink)
+                .lineLimit(1)
+                .fixedSize()
+            if let catalog = store.catalog {
+                Text(shown.count == catalog.families.count
+                     ? L10n.t("\(catalog.families.count) families", "\(catalog.families.count) families")
+                     : L10n.t("\(shown.count) van \(catalog.families.count) families", "\(shown.count) of \(catalog.families.count) families"))
                     .kText(.small, KColor.inkMuted)
-                    .lineLimit(2)
+                    .lineLimit(1)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 12)
             KField(systemImage: "magnifyingglass", placeholder: L10n.t("Zoeken", "Search"), text: $search)
                 .frame(minWidth: 120, maxWidth: 240)
             Button {
@@ -337,25 +368,28 @@ struct GoogleFontsPage: View {
             }
             .buttonStyle(.kinsmen(.outline, .sm))
         }
+        .frame(height: 36)
     }
 
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    /// Zoals bij je eigen fonts: je voorbeeldtekst groot, de soorten als knoppen, de grootte als schuifje.
+    /// De volgorde (populair, nieuw, A–Z) staat ernaast.
+    private var toolbar: some View {
+        let sampleField = KField(systemImage: "character.cursor.ibeam",
+                                 placeholder: L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"), text: $sample)
+        return ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
-                KField(systemImage: "character.cursor.ibeam", placeholder: L10n.t("Typ je eigen voorbeeldtekst", "Type your own sample text"),
-                       text: $sample)
-                    .frame(minWidth: 160)
+                sampleField.frame(minWidth: 220)
+                chips
+                sortSwitch
                 SizeSlider(size: $size, range: 14...96)
             }
-            // Soorten en volgorde naast elkaar; past dat niet, dan onder elkaar.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    chips
-                    Spacer(minLength: 12)
-                    sortSwitch
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    sampleField.frame(minWidth: 160)
+                    SizeSlider(size: $size, range: 14...96)
                 }
-                VStack(alignment: .leading, spacing: 10) {
-                    chips
+                HStack(spacing: 10) {
+                    ScrollView(.horizontal) { chips }.scrollIndicators(.never)
                     sortSwitch
                 }
             }
@@ -377,8 +411,8 @@ struct GoogleFontsPage: View {
             (.popular, L10n.t("Populair", "Popular")),
             (.newest, L10n.t("Nieuw", "New")),
             (.name, "A–Z"),
-        ], height: 34)
-        .frame(width: 240)
+        ], height: 32)
+        .frame(width: 210)
     }
 
     @ViewBuilder
@@ -400,37 +434,11 @@ struct GoogleFontsPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready:
-            // Breed: lijst en paneel naast elkaar. Smal: alleen de lijst; een gekozen font schuift er als paneel overheen.
-            GeometryReader { geometry in
-                let wide = geometry.size.width >= 720
-                HStack(alignment: .top, spacing: 16) {
-                    list
-                    if wide {
-                        detail
-                            .frame(width: geometry.size.width >= 940 ? 340 : 290)
-                            .frame(maxHeight: .infinity)
-                    }
-                }
-                .overlay(alignment: .trailing) {
-                    if !wide, selected != nil {
-                        detail
-                            .frame(width: min(340, geometry.size.width - 32))
-                            .frame(maxHeight: .infinity)
-                            .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
-                            .overlay(alignment: .topTrailing) {
-                                Button { selected = nil } label: { Image(systemName: "xmark") }
-                                    .buttonStyle(.kinsmen(.outline, .sm, iconOnly: true))
-                                    .help(L10n.t("Sluiten", "Close"))
-                                    .padding(12)
-                            }
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
-                }
-                .animation(.easeOut(duration: 0.18), value: selected == nil)
-            }
+            list
         }
     }
 
+    /// Het paneel rechts: het gekozen font, of (zonder keuze) wat Google Fonts is.
     private var detail: some View {
         Group {
             if let selected {
@@ -439,16 +447,27 @@ struct GoogleFontsPage: View {
                                    adding: store.adding.contains(selected.name))
                     .id(selected.id)
             } else {
-                KEmptyState(systemImage: "textformat", title: L10n.t("Kies een font", "Choose a font"),
-                            text: L10n.t("Klik op een font om alle stijlen en meer te zien.", "Click a font to see all styles and more."))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Google Fonts")
+                        .font(KFont.display(20, weight: 600))
+                        .tracking(-0.3)
+                        .foregroundStyle(KColor.ink)
+                        .padding(.bottom, 14)
+                    Text(L10n.t("Gratis fonts, ook voor klantwerk. Kies een font om het groot te zien. Toevoegen zet het in je bibliotheek en het gaat mee naar je andere Mac.",
+                                "Free fonts, also for client work. Choose a font to see it large. Adding puts it in your library and it goes to your other Mac."))
+                        .kText(.small, KColor.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 26)
+                .padding(.top, 28)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(KColor.card)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
+        .background(KColor.page)
     }
 
+    /// Een rustige lijst met dunne lijnen, net als bij je eigen fonts.
     private var list: some View {
         Group {
             if shown.isEmpty {
@@ -464,9 +483,12 @@ struct GoogleFontsPage: View {
                                             adding: store.adding.contains(family.name),
                                             previewURL: store.previewURL(family, full: !sample.isEmpty),
                                             isSelected: selected?.id == family.id) { selected = family }
-                            if family.id != shown.last?.id { Rectangle().fill(KColor.line).frame(height: 1) }
+                                .overlay(alignment: .bottom) {
+                                    Rectangle().fill(KColor.line).frame(height: 1).padding(.horizontal, 14)
+                                }
                         }
                     }
+                    .padding(.bottom, 16)
                 }
             }
         }
@@ -494,7 +516,7 @@ struct GoogleFamilyRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(family.name).font(KFont.body(15, weight: 600)).foregroundStyle(KColor.ink).lineLimit(1)
+                Text(family.name).font(KFont.body(14, weight: isSelected ? 600 : 500)).foregroundStyle(KColor.ink).lineLimit(1)
                     .layoutPriority(2)
                 Text(family.styles.count == 1 ? family.styles[0].styleName
                      : L10n.t("\(family.styles.count) stijlen", "\(family.styles.count) styles"))
@@ -516,14 +538,11 @@ struct GoogleFamilyRow: View {
                 .padding(.top, 2)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background {
             if isSelected { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.raise) }
             else if hovering { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.hover.opacity(0.6)) }
-        }
-        .overlay(alignment: .leading) {
-            if isSelected { Rectangle().fill(KColor.ink).frame(width: 3) }
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
@@ -577,7 +596,7 @@ struct GoogleFamilyRow: View {
     }
 
     private func pills(all: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 10) {
             // Wat soms voorkomt (Variabel) links; soort en licentie altijd op dezelfde plek rechts.
             if all && !family.axes.isEmpty { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
             if let kind = family.kind { SourcePill(text: kind.title) }
@@ -586,7 +605,8 @@ struct GoogleFamilyRow: View {
     }
 }
 
-/// Alles over één Google Font: voorbeeld, toevoegen, elke stijl in zichzelf, en gegevens.
+/// Alles over één Google Font, in dezelfde opbouw als bij je eigen fonts: de letters groot, de naam,
+/// Toevoegen, de stijlen elk in hun eigen letter, en de gegevens.
 struct GoogleFamilyDetail: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
     @EnvironmentObject private var library: FontCatalog
@@ -596,124 +616,142 @@ struct GoogleFamilyDetail: View {
     let adding: Bool
     @State private var specimen: CTFontDescriptor?
 
-    private var specimenText: String {
-        sample.isEmpty ? "Aa Bb Cc Dd\nabcdefghijk\nlmnopqrstu\nvwxyz 0123\n456789 &?!" : sample
-    }
-
     private var store: GoogleFontsStore { GoogleFontsStore.shared }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(family.name).kText(.section).fixedSize(horizontal: false, vertical: true)
-                        Text(family.styles.count == 1 ? family.styles[0].styleName
-                             : L10n.t("\(family.styles.count) stijlen", "\(family.styles.count) styles"))
-                            .kText(.small, KColor.inkMuted)
-                    }
-                    HStack(spacing: 6) {
-                        if let kind = family.kind { SourcePill(text: kind.title) }
-                        if let license = family.license { SourcePill(text: license, tone: .outline) }
-                        if !family.axes.isEmpty { SourcePill(text: L10n.t("Variabel", "Variable"), tone: .outline) }
-                    }
-                }
+            VStack(alignment: .leading, spacing: 22) {
+                hero
+                buttons
+                if !sample.isEmpty { specimenBox }
 
-                specimenBox
-
-                addButton
-
-                section(L10n.t("Stijlen", "Styles")) {
-                    VStack(spacing: 0) {
-                        let styles = family.sortedStyles
-                        ForEach(styles, id: \.variant) { style in
-                            GoogleStyleRow(style: style, family: family, sample: sample)
-                            if style.variant != styles.last?.variant { Rectangle().fill(KColor.line).frame(height: 1) }
-                        }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L10n.t("Stijlen", "Styles")).kText(.caption, KColor.inkMuted).padding(.bottom, 4)
+                    ForEach(family.sortedStyles, id: \.variant) { style in
+                        GoogleStyleRow(style: style, family: family)
                     }
-                    .padding(.horizontal, 14)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(KColor.card))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KColor.line, lineWidth: 1))
                 }
 
                 section(L10n.t("Over dit font", "About this font")) {
                     VStack(spacing: 0) {
                         row(L10n.t("Soort", "Kind"), family.kind?.title ?? family.category)
-                        row(L10n.t("Stijlen", "Styles"), family.sortedStyles.map(\.styleName).joined(separator: ", "))
                         row(L10n.t("Variabel", "Variable"), family.axes.isEmpty ? "" : family.axes.map(Self.axisName).joined(separator: ", "))
                         row(L10n.t("Versie", "Version"), family.version)
                         row(L10n.t("Licentie", "License"), licenseText, last: true)
                     }
                 }
-
-                Button {
-                    let name = family.name.replacingOccurrences(of: " ", with: "+")
-                    if let url = URL(string: "https://fonts.google.com/specimen/\(name)") { NSWorkspace.shared.open(url) }
-                } label: {
-                    Label(L10n.t("Bekijk op Google Fonts", "View on Google Fonts"), systemImage: "arrow.up.right")
-                }
-                .buttonStyle(.kinsmen(.outline, .sm))
             }
-            .padding(24)
+            .padding(.horizontal, 26)
+            .padding(.top, 26)
+            .padding(.bottom, 24)
         }
+        .scrollIndicators(.never)
         .task(id: store.previewURL(family, full: true)) {
             guard let url = store.previewURL(family, full: true) else { return }
             specimen = await GoogleFontsStore.loadPreview(url)
         }
     }
 
+    /// "Ag" groot in het font (altijd even hoog), de naam en in één regel wat het is.
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Group {
+                if let specimen {
+                    Text("Ag")
+                        .font(Font(CTFontCreateWithFontDescriptor(specimen, 120, nil)))
+                        .foregroundStyle(KColor.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.3)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 150, alignment: .leading)
+            .clipped()
+            .padding(.bottom, 8)
+            .accessibilityHidden(true)
+            Text(family.name)
+                .font(KFont.display(24, weight: 600))
+                .tracking(-0.4)
+                .foregroundStyle(KColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            Text(subtitle).kText(.small, KColor.inkMuted).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        if let kind = family.kind { parts.append(kind.title) }
+        parts.append(family.styles.count == 1 ? family.styles[0].styleName : L10n.t("\(family.styles.count) stijlen", "\(family.styles.count) styles"))
+        if !family.axes.isEmpty { parts.append(L10n.t("variabel", "variable")) }
+        if let license = family.license { parts.append(license) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Toevoegen en de pagina op Google Fonts: op dezelfde plek als Delen met team en Exporteren.
+    private var buttons: some View {
+        HStack(spacing: 8) {
+            Group {
+                if installed {
+                    InspectorButton(systemImage: "checkmark", title: L10n.t("Op je Mac", "On your Mac"))
+                        .opacity(0.6)
+                        .help(L10n.t("Staat al op deze Mac. Je vindt hem in je bibliotheek.", "Already on this Mac. You'll find it in your library."))
+                } else if adding {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(L10n.t("Toevoegen…", "Adding…")).kText(.small, KColor.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 34)
+                } else {
+                    Button {
+                        Task { await GoogleFontsStore.shared.add(family, coordinator: coordinator, library: library) }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+                            Text(L10n.t("Toevoegen", "Add")).font(KFont.body(13, weight: 600)).lineLimit(1)
+                        }
+                        .foregroundStyle(KColor.ink)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background(Capsule().fill(KColor.signal))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.t("Alle \(family.styles.count) stijlen komen in je Fonts-map en gaan mee naar je andere Mac.",
+                                 "All \(family.styles.count) styles go into your Fonts folder and to your other Mac."))
+                }
+            }
+            Button {
+                let name = family.name.replacingOccurrences(of: " ", with: "+")
+                if let url = URL(string: "https://fonts.google.com/specimen/\(name)") { NSWorkspace.shared.open(url) }
+            } label: {
+                InspectorButton(systemImage: "arrow.up.right", title: "Google Fonts")
+            }
+            .buttonStyle(.plain)
+            .help(L10n.t("Bekijk op Google Fonts", "View on Google Fonts"))
+        }
+    }
+
+    /// Je eigen voorbeeldtekst in het font.
     private var specimenBox: some View {
         Group {
             if let specimen {
-                // Elke regel past altijd op één regel; wordt het paneel smaller, dan wordt de letter kleiner.
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(specimenText.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
-                        Text(line)
-                            .font(Font(CTFontCreateWithFontDescriptor(specimen, 32, nil)))
-                            .foregroundStyle(KColor.ink)
-                            .lineLimit(sample.isEmpty ? 1 : nil)
-                            .minimumScaleFactor(0.4)
-                            .fixedSize(horizontal: false, vertical: !sample.isEmpty)
-                    }
-                }
-                .textSelection(.enabled)
+                Text(sample)
+                    .font(Font(CTFontCreateWithFontDescriptor(specimen, 32, nil)))
+                    .foregroundStyle(KColor.ink)
+                    .minimumScaleFactor(0.4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             } else {
-                HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }.frame(height: 150)
+                HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }.frame(height: 60)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(KColor.raise))
-    }
-
-    @ViewBuilder
-    private var addButton: some View {
-        if installed {
-            KCallout(tone: .success, systemImage: "checkmark.circle",
-                     text: L10n.t("Staat al op deze Mac. Je vindt hem in je bibliotheek.", "Already on this Mac. You'll find it in your library.")) {
-                EmptyView()
-            }
-        } else if adding {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text(L10n.t("Toevoegen…", "Adding…")).kText(.small, KColor.inkMuted)
-            }
-            .frame(height: 40)
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Button {
-                    Task { await GoogleFontsStore.shared.add(family, coordinator: coordinator, library: library) }
-                } label: {
-                    Label(L10n.t("Toevoegen aan je bibliotheek", "Add to your library"), systemImage: "plus")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.kinsmen(.primary, .md))
-                Text(L10n.t("Alle \(family.styles.count) stijlen komen in je Fonts-map en gaan mee naar je andere Mac.",
-                            "All \(family.styles.count) styles go into your Fonts folder and to your other Mac."))
-                    .kText(.caption, KColor.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KColor.raise))
     }
 
     private var licenseText: String {
@@ -762,26 +800,25 @@ struct GoogleFamilyDetail: View {
     }
 }
 
-/// Eén stijl in het paneel, in die stijl zelf (het bestand laadt pas als de regel in beeld komt).
+/// Eén stijl in het paneel: de naam in die stijl zelf (het bestand laadt pas als de regel in beeld komt).
 struct GoogleStyleRow: View {
     let style: GoogleStyle
     let family: GoogleFamily
-    let sample: String
     @State private var descriptor: CTFontDescriptor?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(style.styleName).kText(.caption, KColor.inkMuted)
-            let text = sample.isEmpty ? family.name : sample
+        Group {
             if let descriptor {
-                Text(text).font(Font(CTFontCreateWithFontDescriptor(descriptor, 22, nil))).foregroundStyle(KColor.ink).lineLimit(1)
+                Text(style.styleName).font(Font(CTFontCreateWithFontDescriptor(descriptor, 17, nil))).foregroundStyle(KColor.ink)
             } else {
-                Text(text).font(.system(size: 22)).foregroundStyle(KColor.inkMuted.opacity(0.35)).lineLimit(1)
-                    .redacted(reason: .placeholder)
+                Text(style.styleName).font(KFont.body(14)).foregroundStyle(KColor.inkMuted)
             }
         }
+        .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 10)
+        .padding(.vertical, 7)
+        .padding(.leading, 14)
+        .overlay(alignment: .bottom) { Rectangle().fill(KColor.line).frame(height: 1) }
         .task(id: style.path) {
             guard let url = GoogleFontsStore.shared.catalog?.url(style.path) else { return }
             descriptor = await GoogleFontsStore.loadPreview(url)

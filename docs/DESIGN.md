@@ -24,8 +24,8 @@ De vertaling naar SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, le
 9. **Instellingen en andere brede pagina's** vullen het paneel: in een breed venster twee kolommen naast elkaar.
 10. **Een keuzelijst als licht/donker** (`KSegmented`) krijgt pictogrammen als die bestaan.
 3. **Het hoofdscherm is `AppFrameView`**: links de zijbalk (`Sidebar`, 228 breed) met één lijst van `SidebarRow`s
-   (pictogram, naam, aantal; gekozen is een wit vlak met een zachte schaduw), kopjes voor Teams, Klanten en
-   Collecties, en onderaan Problemen, Uitgezet, Prullenbak, Instellingen en de sync (`SyncFooter`). Rechts de pagina.
+   (pictogram, naam, aantal; gekozen is een wit vlak met een zachte schaduw), kopjes voor Teams en Klanten
+   (geen collecties), en onderaan Problemen, Uitgezet, Prullenbak, Instellingen en de sync (`SyncFooter`). Rechts de pagina.
    Elk deel krijgt een vaste breedte, zodat niets het scherm breder maakt dan het venster.
 4. **Velden en keuzes** zijn zachte vlakken zonder rand (`KField`, `KSearchField`). Zoeken staat klein in de kop,
    links van "Fonts toevoegen"; de voorbeeldtekst krijgt de ruimte. Soorten zijn losse knoppen (`KindChips`), de grootte
@@ -36,6 +36,8 @@ De vertaling naar SwiftUI staat in `Sources/Typesetter/Theme.swift` (kleuren, le
    grijs. Rechts staat het gekozen font groot (`FontDetailPanel`:
    "Ag" in een vak van vaste hoogte, naam, Delen met team en Exporteren, de stijlen elk in hun eigen letter, Op deze Mac);
    bij elk font dezelfde opbouw, zodat niets verspringt. Zonder keuze staat daar Onlangs.
+   Google Fonts heeft precies dezelfde indeling (`GoogleFontsPage`, `GoogleFamilyDetail`); in plaats van Fonts toevoegen
+   staat er een knop naar fonts.google.com, en in het paneel Toevoegen (lime) en Google Fonts.
 6. **Accentkleur** (`KColor.signal`) alleen voor de hoofdactie op een scherm en voor de stip van de gekozen regel.
 7. **Geen eigen kleuren of maten** in de schermen: voeg ze eerst toe aan `Theme.swift` of `AppFrame.swift`, met de
    naam uit `theme.css`.

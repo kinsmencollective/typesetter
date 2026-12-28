@@ -74,14 +74,6 @@ final class SyncCoordinator: ObservableObject {
         didSet { defaults.set(notificationsEnabled, forKey: Keys.notifications) }
     }
 
-    /// Je eigen Font Book-collecties meesyncen.
-    @Published var syncCollections: Bool {
-        didSet {
-            defaults.set(syncCollections, forKey: FontBookCollections.enabledKey)
-            if syncCollections { syncNow(manual: true) }
-        }
-    }
-
     let deviceName = DeviceIdentity.name
 
     private let defaults = UserDefaults.standard
@@ -99,10 +91,9 @@ final class SyncCoordinator: ObservableObject {
 
     init() {
         let stored = UserDefaults.standard
-        stored.register(defaults: [Keys.paused: false, Keys.notifications: true, FontBookCollections.enabledKey: true])
+        stored.register(defaults: [Keys.paused: false, Keys.notifications: true])
         _paused = Published(initialValue: stored.bool(forKey: Keys.paused))
         _notificationsEnabled = Published(initialValue: stored.bool(forKey: Keys.notifications))
-        _syncCollections = Published(initialValue: stored.bool(forKey: FontBookCollections.enabledKey))
     }
 
     // MARK: Wat de app laat zien
@@ -139,8 +130,7 @@ final class SyncCoordinator: ObservableObject {
             },
             requestDownload: { url in
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
-            },
-            collections: FontBookCollections())
+            })
         engine.log = { SyncLog.write($0) }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
         SyncLog.write("Typesetter \(version) start op \(deviceName)")
@@ -322,9 +312,7 @@ final class SyncCoordinator: ObservableObject {
         let devices = Paths.library.appendingPathComponent("Devices", isDirectory: true)
         try? FileManager.default.createDirectory(at: Paths.fonts, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: devices, withIntermediateDirectories: true)
-
-        try? FileManager.default.createDirectory(at: FontBookCollections.folder, withIntermediateDirectories: true)
-        for url in [Paths.fonts, devices, FontBookCollections.folder] {
+        for url in [Paths.fonts, devices] {
             if let watcher = FolderWatcher(url: url, onChange: { [weak self] in
                 Task { @MainActor in self?.folderChanged() }
             }) {
@@ -376,20 +364,6 @@ final class SyncCoordinator: ObservableObject {
     }
 
     // MARK: Exporteren
-
-    /// De gesyncte collecties, op naam gesorteerd, met de fonts op deze Mac die erbij horen.
-    var exportableCollections: [(name: String, keys: [String], unmatched: [String])] {
-        let fonts = localFonts
-        return (report?.collections ?? [:]).keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { name in
-            let match = CollectionMatcher.match(report?.collections[name] ?? [], in: fonts)
-            return (name, match.keys, match.unmatched)
-        }
-    }
-
-    func exportCollection(_ name: String, asZip: Bool) {
-        guard let collection = exportableCollections.first(where: { $0.name == name }) else { return }
-        export(collection.keys, name: name, asZip: asZip, skipped: collection.unmatched.map(CollectionMatcher.displayName(of:)))
-    }
 
     /// Exporteert de originele fontbestanden naar een map die je kiest, of als zip-bestand.
     /// - Parameters:
@@ -554,8 +528,8 @@ final class SyncCoordinator: ObservableObject {
     func makePrimary() {
         guard let worker else { return }
         guard confirm(L10n.t("\(deviceName) de hoofd-Mac maken?", "Make \(deviceName) the main Mac?"),
-                      L10n.t("Je andere Macs krijgen dan precies de fonts en collecties van deze Mac. Wat je op een andere Mac weggooit komt terug; wat je daar extra installeert blijft staan als 'alleen lokaal'.",
-                             "Your other Macs then get exactly this Mac's fonts and collections. Anything you delete on another Mac comes back; anything extra you install there stays as 'this Mac only'."),
+                      L10n.t("Je andere Macs krijgen dan precies de fonts van deze Mac. Wat je op een andere Mac weggooit komt terug; wat je daar extra installeert blijft staan als 'alleen lokaal'.",
+                             "Your other Macs then get exactly this Mac's fonts. Anything you delete on another Mac comes back; anything extra you install there stays as 'this Mac only'."),
                       button: L10n.t("Maak hoofd-Mac", "Make main Mac")) else { return }
         Task {
             do {
@@ -703,8 +677,6 @@ final class SyncCoordinator: ObservableObject {
                 r.localFonts[i].disabled = true
             }
         }
-        r.collectionCount = 2
-        r.collections = ["Huisstijl": ["family:Aeonik", "family:Brand Sans"], "Modern": ["family:Futura", "family:Optima"]]
         r.libraryCount = 14
         r.deviceNames = ["MacBook", "Mac mini"]
         report = r

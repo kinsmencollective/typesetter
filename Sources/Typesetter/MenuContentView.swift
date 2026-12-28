@@ -101,7 +101,6 @@ struct MenuContentView: View {
 
     private var actions: some View {
         let writable = coordinator.teams.filter { $0.available && $0.canWrite }
-        let collections = coordinator.exportableCollections.filter { !$0.keys.isEmpty }
         let clients = coordinator.quickExportClients
         return KCard(padding: 4) {
             KActionRow(systemImage: "plus", title: L10n.t("Fonts toevoegen…", "Add fonts…"),
@@ -123,23 +122,15 @@ struct MenuContentView: View {
                 }
             }
             KActionRow(systemImage: "square.and.arrow.up", title: L10n.t("Snel exporteren", "Quick export"),
-                       detail: L10n.t("Een klant of collectie als zip", "A client or collection as a zip"), action: nil,
+                       detail: L10n.t("Een klant als zip", "A client as a zip"), action: nil,
                        startOpen: ProcessInfo.processInfo.environment["TYPESETTER_DEMO_EXPORT_MENU"] == "1") {
-                if clients.isEmpty && collections.isEmpty {
-                    KMenuNote(L10n.t("Nog geen klanten of collecties met eigen fonts.", "No clients or collections with your own fonts yet."))
+                if clients.isEmpty {
+                    KMenuNote(L10n.t("Nog geen klanten met eigen fonts.", "No clients with your own fonts yet."))
                 }
                 if !clients.isEmpty {
                     KMenuSection(L10n.t("Klanten", "Clients")) {
                         ForEach(clients, id: \.name) { client in
                             KMenuButton(client.name) { coordinator.export(client.keys, name: client.name, asZip: true) }
-                        }
-                    }
-                }
-                if !clients.isEmpty && !collections.isEmpty { KMenuDivider() }
-                if !collections.isEmpty {
-                    KMenuSection(L10n.t("Collecties", "Collections")) {
-                        ForEach(collections, id: \.name) { collection in
-                            KMenuButton(collection.name) { coordinator.exportCollection(collection.name, asZip: true) }
                         }
                     }
                 }
@@ -311,44 +302,6 @@ struct ExportMenuItems: View {
     }
 }
 
-/// Instellingen: je collecties exporteren.
-struct CollectionsCard: View {
-    @EnvironmentObject private var coordinator: SyncCoordinator
-
-    var body: some View {
-        let collections = coordinator.exportableCollections
-        KCard(padding: 4) {
-            if collections.isEmpty {
-                Text(L10n.t("Nog geen collecties.", "No collections yet."))
-                    .kText(.small, KColor.inkMuted)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 40)
-            }
-            ForEach(Array(collections.enumerated()), id: \.element.name) { index, collection in
-                if index > 0 { Rectangle().fill(KColor.line).frame(height: 1).padding(.horizontal, 8) }
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(collection.name).kText(.body).lineLimit(1)
-                        Text(collection.keys.isEmpty
-                             ? L10n.t("alleen systeemfonts", "system fonts only")
-                             : L10n.t("\(L10n.fonts(collection.keys.count)) op deze Mac", "\(L10n.fonts(collection.keys.count)) on this Mac"))
-                            .kText(.caption, KColor.inkMuted)
-                    }
-                    Spacer(minLength: 8)
-                    KIconMenu(systemImage: "square.and.arrow.up", help: L10n.t("Collectie exporteren", "Export collection")) {
-                        KMenuButton(L10n.t("Exporteer…", "Export…")) { coordinator.exportCollection(collection.name, asZip: false) }
-                        KMenuButton(L10n.t("Exporteer als zip…", "Export as zip…")) { coordinator.exportCollection(collection.name, asZip: true) }
-                    }
-                    .disabled(collection.keys.isEmpty)
-                }
-                .padding(.leading, 8)
-                .padding(.trailing, 4)
-                .frame(minHeight: 44)
-            }
-        }
-    }
-}
-
 /// Menu-items: delen met of weghalen uit een team (in het knopje en bij rechtsklikken).
 struct TeamMenuItems: View {
     @EnvironmentObject private var coordinator: SyncCoordinator
@@ -512,8 +465,8 @@ struct SyncModeView: View {
 
     private var explanation: String {
         if coordinator.isPrimary {
-            return L10n.t("Je andere Macs krijgen precies de fonts en collecties van deze Mac.",
-                          "Your other Macs get exactly this Mac's fonts and collections.")
+            return L10n.t("Je andere Macs krijgen precies de fonts van deze Mac.",
+                          "Your other Macs get exactly this Mac's fonts.")
         }
         if coordinator.isFollower {
             return L10n.t("Wat je hier weggooit komt terug. Wat je hier extra installeert blijft staan als 'alleen lokaal'; dat ruim je op met de melding bovenin het venster.",
@@ -537,12 +490,12 @@ struct SettingsTab: View {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) { appearanceSection; syncSection; syncModeSection }
                     .frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 8) { collectionsSection; updatesSection; macSection; footer }
+                VStack(alignment: .leading, spacing: 8) { updatesSection; macSection; footer }
                     .frame(maxWidth: .infinity)
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                appearanceSection; syncSection; collectionsSection; syncModeSection; updatesSection; macSection; footer
+                appearanceSection; syncSection; syncModeSection; updatesSection; macSection; footer
             }
         }
     }
@@ -581,9 +534,6 @@ struct SettingsTab: View {
             settingRow(L10n.t("Melding bij nieuwe of verwijderde fonts", "Notify about new or removed fonts"),
                        isOn: $coordinator.notificationsEnabled)
             divider
-            settingRow(L10n.t("Font Book-collecties syncen", "Sync Font Book collections"),
-                       detail: collectionsDetail, isOn: $coordinator.syncCollections)
-            divider
             settingRow(L10n.t("Namen tonen in het font zelf", "Show names in the font itself"),
                        isOn: $showPreviews)
         }
@@ -596,12 +546,6 @@ struct SettingsTab: View {
     }
 
     @ViewBuilder
-    private var collectionsSection: some View {
-        KSubheading(L10n.t("Collecties", "Collections")).padding(.top, twoColumns ? 0 : 12)
-        CollectionsCard()
-    }
-
-    @ViewBuilder
     private var syncModeSection: some View {
         KSubheading(L10n.t("Sync-modus", "Sync mode")).padding(.top, 12)
         KCard { SyncModeView() }
@@ -609,7 +553,7 @@ struct SettingsTab: View {
 
     @ViewBuilder
     private var updatesSection: some View {
-        KSubheading(L10n.t("Updates", "Updates")).padding(.top, 12)
+        KSubheading(L10n.t("Updates", "Updates")).padding(.top, twoColumns ? 0 : 12)
         UpdatesCard()
     }
 
@@ -646,11 +590,6 @@ struct SettingsTab: View {
 
     private var divider: some View {
         Rectangle().fill(KColor.line).frame(height: 1).padding(.horizontal, 8)
-    }
-
-    private var collectionsDetail: String? {
-        guard coordinator.syncCollections, let count = coordinator.report?.collectionCount else { return nil }
-        return count == 1 ? L10n.t("1 collectie", "1 collection") : L10n.t("\(count) collecties", "\(count) collections")
     }
 
     private func settingRow(_ title: String, detail: String? = nil, isOn: Binding<Bool>) -> some View {

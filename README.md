@@ -8,10 +8,10 @@ Installeer een font in Font Book op je Mac mini op kantoor, en hij staat even la
 - **Eén venster voor alles.** Open Typesetter (Dock, Launchpad, Spotlight) voor je bibliotheek, teams, instellingen
   en prullenbak. Sluit je het venster, dan blijft Typesetter in de menubalk draaien en gaat de sync door.
 - **De menubalk voor snelle dingen**: zien of alles gesynct is, een font zoeken, fonts toevoegen, iets delen met je
-  team, een klant of collectie snel als zip exporteren, en **Open Typesetter**.
+  team, een klant snel als zip exporteren, en **Open Typesetter**.
 - **Veilig.** Een verwijderd of vervangen font staat 30 dagen in de prullenbak van Typesetter (**Prullenbak** onderaan de zijbalk), en bovendien in de Prullenmand van de Finder.
 
-> Status: **versie 3**: persoonlijke sync tussen je eigen Macs, je Font Book-collecties, de modus "hoofd-Mac" en een of meer teambibliotheken. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
+> Status: **versie 3**: persoonlijke sync tussen je eigen Macs, de modus "hoofd-Mac" en een of meer teambibliotheken. Zie [docs/ONTWERP.md](docs/ONTWERP.md).
 
 ## Bibliotheek: alle fonts op je Mac
 
@@ -23,7 +23,7 @@ te exporteren; onder ••• zet je *niet syncen* aan of toon je de bestanden 
 Hetzelfde staat in het paneel rechts als je een font aanklikt. De groepen in de zijbalk klap je in en uit met hun
 kopje; Typesetter onthoudt dat.
 
-- Links kies je de bron (Alle, Mijn fonts, Team, Systeem, Adobe Fonts, Overig), een klant of een collectie.
+- Links kies je de bron (Alle, Mijn fonts, Team, Systeem, Adobe Fonts, Overig) of een klant. Daar staat ook **Google Fonts**, in dezelfde indeling.
 - Bovenin zoek je op naam, familie of klant, filter je op soort (schreefloos, schreef, monospace, script, display,
   symbolen), typ je je eigen voorbeeldtekst en kies je de grootte.
 - Klik op een font voor de details: versie, maker, ontwerper, licentie, talen, aantal tekens, variabele assen en het
@@ -34,7 +34,7 @@ kopje; Typesetter onthoudt dat.
 - **Alle tekens** (knop bij een font): alle tekens van een font, per groep (hoofdletters, kleine letters, cijfers, leestekens, symbolen,
   accenten). Klik op een teken voor de naam, de Unicode-code en een knop om het te kopiëren.
 - **Aan en uit**: fonts die Typesetter beheert (je eigen fonts en teamfonts) zet je met de schakelaar per font of
-  familie aan of uit, of in één keer voor een hele klant, team of collectie (knop met het aan/uit-teken naast de
+  familie aan of uit, of in één keer voor een hele klant of team (knop met het aan/uit-teken naast de
   titel). Een uitgezet font gaat uit je Fonts-map naar `~/Library/Application Support/Typesetter/Uitgezet`, dus het
   verdwijnt uit je apps. Het blijft in je bibliotheek en op je andere Mac; dit geldt alleen voor deze Mac. In de
   bibliotheek kun je het nog wel bekijken (onder **Uitgezet**) en exporteren. Komt er intussen een nieuwere versie
@@ -57,8 +57,7 @@ kopje; Typesetter onthoudt dat.
 - Fonts in `~/Library/Fonts`, de map waarin Font Book standaard installeert, inclusief submappen.
 - Alleen `.ttf`, `.otf`, `.ttc` en `.otc`.
 - **Niet:** systeemfonts, Adobe Fonts (Creative Cloud regelt die zelf), oude formaten zoals `.dfont` en suitcases, en fonts in `/Library/Fonts`.
-- Je **Font Book-collecties** met losse fonts of hele families, ook de standaardcollecties van macOS (zoals "Modern" en "Web").
-  Slimme collecties en de teamcollecties "Team – …" gaan niet mee. Uitzetten kan onder **Instellingen → Font Book-collecties syncen**.
+- **Niet:** Font Book-collecties. Die laat Typesetter met rust (sinds 0.19.3).
 
 ## Regels
 
@@ -72,9 +71,6 @@ kopje; Typesetter onthoudt dat.
 
 Typesetter herkent een font aan zijn interne PostScript-naam, niet aan de bestandsnaam.
 
-Bij collecties wint de laatste wijziging: een collectie die je op de ene Mac aanpast of verwijdert, wordt op de andere Mac ook aangepast of verwijderd.
-Hebben twee Macs de eerste keer een collectie met dezelfde naam, dan worden ze samengevoegd.
-
 ## Hoofd-Mac
 
 Standaard voegt Typesetter samen: alle Macs zijn gelijk. Wil je dat één Mac bepaalt, kies dan op die Mac
@@ -82,8 +78,8 @@ Standaard voegt Typesetter samen: alle Macs zijn gelijk. Wil je dat één Mac be
 
 | Situatie | Wat Typesetter doet |
 | --- | --- |
-| Font of collectie nieuw, gewijzigd of weg op de hoofd-Mac | Gebeurt ook op de andere Macs |
-| Font of collectie weggegooid op een andere Mac | Komt terug |
+| Font nieuw, gewijzigd of weg op de hoofd-Mac | Gebeurt ook op de andere Macs |
+| Font weggegooid op een andere Mac | Komt terug |
 | Extra font geïnstalleerd op een andere Mac | Blijft staan als **alleen lokaal** en gaat niet naar de hoofd-Mac. Met **Opschonen…** onder **Fonts** haal je die fonts weg (naar de Prullenmand) |
 | Teamfonts | Blijven gewoon van het team; de hoofd-Mac gaat alleen over je persoonlijke fonts |
 | Gegevens van de hoofd-Mac nog niet binnen | Er verandert niets aan je persoonlijke fonts tot ze er zijn |

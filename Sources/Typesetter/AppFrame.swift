@@ -160,16 +160,6 @@ struct Sidebar: View {
                 }
             }
         }
-
-        let collections = (coordinator.report?.collections ?? [:]).sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-        if !collections.isEmpty {
-            SidebarHeading(L10n.t("Collecties", "Collections"))
-            ForEach(collections, id: \.key) { entry in
-                let scope = CatalogFilter.Scope.collection(name: entry.key, members: entry.value)
-                SidebarRow(icon: "square.stack", title: entry.key, count: count { CatalogFilter(scope: scope).matches($0) },
-                           isOn: isScope(scope)) { show(scope) }
-            }
-        }
     }
 
     private func isScope(_ scope: CatalogFilter.Scope) -> Bool { page == .library && filter.scope == scope }
